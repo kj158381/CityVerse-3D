@@ -1,353 +1,153 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as Cesium from 'cesium';
-import * as THREE from 'three';
-const C={lon:80.2707,lat:13.0827};
-const Icon=({name,size=15})=>{
-const paths={city:<><path d="M3 21V8l6-4v17"/><path d="M9 21V11l6-3v13"/><path d="M15 21V5l6 3v13"/><path d="M6 11h.01M6 14h.01M12 13h.01M12 16h.01M18 11h.01M18 14h.01"/></>,pin:<><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,plus:<path d="M12 5v14M5 12h14"/>,minus:<path d="M5 12h14"/>,rotate:<><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></>,sun:<><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></>,orbit:<><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-28 12 12)"/></>,spark:<><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></>};
-return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
-};
-const places=[
-{name:'Marina Beach',lon:80.2824,lat:13.05,type:'Coastline'},
-{name:'Chennai Central',lon:80.275,lat:13.0827,type:'Railway station'},
-{name:'Chennai Egmore',lon:80.2609,lat:13.0732,type:'Railway station'},
-{name:'Kapaleeshwarar Temple',lon:80.269,lat:13.0338,type:'Temple'},
-{name:'Fort St. George',lon:80.2885,lat:13.0797,type:'Heritage'},
-{name:'Government Museum',lon:80.257,lat:13.0694,type:'Museum'},
-{name:'Valluvar Kottam',lon:80.2432,lat:13.0527,type:'Monument'},
-{name:'San Thome Basilica',lon:80.2788,lat:13.0333,type:'Church'},
-{name:'Guindy National Park',lon:80.2265,lat:13.0067,type:'National park'},
-{name:'T. Nagar',lon:80.2337,lat:13.0418,type:'District'},
-{name:'Chennai Airport',lon:80.1693,lat:12.9941,type:'Airport'},
-{name:'Adyar',lon:80.257,lat:13.0063,type:'District'},
-{name:'Anna Nagar',lon:80.2101,lat:13.0878,type:'District'},
-{name:'OMR · Sholinganallur',lon:80.227,lat:12.901,type:'Technology corridor'},
-{name:'Elliot’s Beach',lon:80.2706,lat:12.9995,type:'Beach'},
-{name:'Besant Nagar',lon:80.2668,lat:13.0003,type:'District'},
-{name:'IIT Madras',lon:80.2336,lat:12.9916,type:'University'},
-{name:'Anna University',lon:80.235,lat:13.0113,type:'University'},
-{name:'TIDEL Park',lon:80.248,lat:12.9899,type:'Technology park'},
-{name:'Phoenix Marketcity',lon:80.2178,lat:12.9915,type:'Shopping mall'},
-{name:'Ripon Building',lon:80.2757,lat:13.0819,type:'Heritage'},
-{name:'High Court of Madras',lon:80.286,lat:13.0872,type:'Public institution'},
-{name:'MGR Memorial',lon:80.2837,lat:13.0648,type:'Memorial'},
-{name:'Vadapalani Murugan Temple',lon:80.212,lat:13.0525,type:'Temple'},
-{name:'Parthasarathy Temple',lon:80.2756,lat:13.0569,type:'Heritage temple'},
-{name:'Thousand Lights Mosque',lon:80.2509,lat:13.0567,type:'Mosque'},
-{name:'Semmozhi Poonga',lon:80.248,lat:13.056,type:'Botanical garden'},
-{name:'Birla Planetarium',lon:80.244,lat:13.0068,type:'Science centre'},
-{name:'Chennai Trade Centre',lon:80.2005,lat:13.0102,type:'Exhibition venue'},
-{name:'Koyambedu Market',lon:80.1985,lat:13.0694,type:'Wholesale market'},
-{name:'Vandalur Zoo',lon:80.081,lat:12.879,type:'Zoological park'},
-{name:'DakshinaChitra',lon:80.244,lat:12.823,type:'Cultural museum'},
-{name:'Cholamandal Artists’ Village',lon:80.251,lat:12.878,type:'Art village'},
-{name:'Express Avenue',lon:80.264,lat:13.058,type:'Shopping mall'},
-{name:'Spencer Plaza',lon:80.263,lat:13.061,type:'Shopping mall'},
-{name:'Government Estate',lon:80.273,lat:13.064,type:'Metro and civic district'}];
-const placeInfo={
-'Marina Beach':'Chennai’s iconic Bay of Bengal waterfront. Explore the long promenade, lighthouse views and sunrise coastline.',
-'Chennai Central':'Historic red-brick railway landmark and one of the city’s best-known transport hubs.',
-'Chennai Egmore':'Heritage railway station serving central Chennai.',
-'Kapaleeshwarar Temple':'Historic Dravidian-style temple in Mylapore, known for its colourful gopuram and temple tank.',
-'Fort St. George':'17th-century fort complex and an important landmark in Chennai’s colonial history.',
-'Government Museum':'Major museum complex in Egmore with archaeology, art and natural-history collections.',
-'Valluvar Kottam':'Monument dedicated to Tamil poet and philosopher Thiruvalluvar.',
-'San Thome Basilica':'Gothic-style basilica and pilgrimage landmark near the Marina coast.',
-'Guindy National Park':'Protected green space and urban wildlife habitat in the heart of Chennai.',
-'T. Nagar':'Busy shopping district known for textiles, jewellery and retail streets.',
-'Chennai Airport':'Chennai International Airport, the city’s principal air gateway.',
-'Adyar':'Riverside neighbourhood known for green spaces, institutions and the Theosophical Society area.',
-'Anna Nagar':'Planned residential and commercial neighbourhood with parks and shopping streets.',
-'OMR · Sholinganallur':'Part of Chennai’s IT corridor, with technology campuses and expanding residential districts.',
-'Elliot’s Beach':'Popular Besant Nagar beach promenade and evening gathering place.',
-'Besant Nagar':'Coastal neighbourhood with cafés, restaurants and access to Elliot’s Beach.',
-'IIT Madras':'Leading technical university campus set within a large green reserve.',
-'Anna University':'Major public university campus near Guindy.',
-'TIDEL Park':'Prominent IT park on the Rajiv Gandhi Salai technology corridor.',
-'Phoenix Marketcity':'Large shopping and entertainment destination in Velachery.',
-'Ripon Building':'Distinctive white Indo-Saracenic heritage building near Chennai Central.',
-'High Court of Madras':'Historic High Court complex noted for its Indo-Saracenic architecture.',
-'MGR Memorial':'Waterfront memorial on the Marina promenade.',
-'Vadapalani Murugan Temple':'Well-known Murugan temple and religious landmark in Vadapalani.',
-'Parthasarathy Temple':'Ancient Vaishnavite temple in Triplicane, dedicated to Lord Krishna.',
-'Thousand Lights Mosque':'Prominent mosque and landmark in the Thousand Lights neighbourhood.',
-'Semmozhi Poonga':'Landscaped botanical garden in central Chennai.',
-'Birla Planetarium':'Science centre and planetarium at the Periyar Science and Technology Centre.',
-'Chennai Trade Centre':'Major convention and exhibition venue in Nandambakkam.',
-'Koyambedu Market':'Large wholesale market complex and transport hub.',
-'Vandalur Zoo':'Arignar Anna Zoological Park, a major zoological park on the outskirts of Chennai.',
-'DakshinaChitra':'Living-history museum showcasing art, architecture and culture of South India.',
-'Cholamandal Artists’ Village':'Artist community and gallery space on the East Coast Road.',
-'Express Avenue':'Large central Chennai shopping and entertainment destination.',
-'Spencer Plaza':'Historic shopping complex on Anna Salai.',
-'Government Estate':'Central Chennai civic district and metro interchange area.',
-};
-const glyph=c=>c===0?'☀':[1,2].includes(c)?'🌤':c===3?'☁':c>=51&&c<=67?'🌧':c>=80?'⛈':'🌥';
+
+const CHENNAI={lon:80.2707,lat:13.0827};
+const PRESETS=[
+ {id:'global',label:'Global',lon:0,lat:18,height:22000000},
+ {id:'chennai',label:'Chennai',lon:80.2707,lat:13.0827,height:85000},
+ {id:'marina',label:'Marina + Bay',lon:80.2824,lat:13.0500,height:14000},
+ {id:'port',label:'Chennai Port',lon:80.3000,lat:13.1050,height:11500},
+ {id:'airport',label:'MAA Airport',lon:80.1693,lat:12.9941,height:10500},
+ {id:'omr',label:'OMR Corridor',lon:80.2270,lat:12.9010,height:13500},
+ {id:'nyc',label:'New York',lon:-74.006,lat:40.7128,height:95000},
+ {id:'tokyo',label:'Tokyo',lon:139.6917,lat:35.6895,height:95000},
+ {id:'london',label:'London',lon:-0.1276,lat:51.5072,height:95000}
+];
+const CHENNAI_ROADS=[
+ [[80.2707,13.0827],[80.264,13.064],[80.252,13.047],[80.2337,13.0418],[80.217,13.025],[80.2005,13.0102]],
+ [[80.2707,13.0827],[80.258,13.044],[80.248,13.015],[80.244,13.0068],[80.227,12.901]],
+ [[80.2707,13.0827],[80.283,13.05],[80.267,13.0003],[80.251,12.878]],
+ [[80.1693,12.9941],[80.2005,13.0102],[80.2337,13.0418],[80.2707,13.0827]]
+];
+const AIRPORTS=[{name:'Chennai MAA',lon:80.1693,lat:12.9941},{name:'Mumbai BOM',lon:72.8777,lat:19.0896},{name:'Delhi DEL',lon:77.1025,lat:28.5562},{name:'Singapore SIN',lon:103.9915,lat:1.3644},{name:'Dubai DXB',lon:55.3644,lat:25.2532},{name:'London LHR',lon:-0.4543,lat:51.47},{name:'Tokyo HND',lon:139.7798,lat:35.5494},{name:'New York JFK',lon:-73.7781,lat:40.6413}];
+const SHIP_LANES=[
+ [[80.30,13.105],[80.35,13.02],[80.42,12.92],[80.52,12.78]],
+ [[80.30,13.105],[80.38,13.16],[80.48,13.24],[80.60,13.31]],
+ [[80.30,13.105],[80.22,13.02],[80.12,12.91],[80.02,12.80]],
+ [[103.8,1.25],[104.5,2.1],[105.2,3.0],[106.0,4.0]],
+ [[55.0,25.2],[56.0,24.8],[57.2,24.4],[58.0,24.0]],
+ [[-0.2,51.5],[0.5,51.0],[1.5,50.7],[2.5,50.3]]
+];
+const COLORS={plane:'#77d7ff',ship:'#f2bd72',train:'#6ee7c5',bus:'#ff9d73',car:'#e9f1f5'};
+const makeId=(kind,n)=>kind+'-'+n;
+function makePathPosition(route,height,start,span,phase=0){
+ const property=new Cesium.SampledPositionProperty();
+ const points=route.map(p=>({lon:p[0],lat:p[1]}));
+ const total=points.length-1;
+ for(let i=0;i<=total*12;i++){
+  const t=i/(total*12),segment=Math.min(total-1,Math.floor(t*total)),f=t*total-segment,a=points[segment],b=points[segment+1];
+  const lon=a.lon+(b.lon-a.lon)*f,lat=a.lat+(b.lat-a.lat)*f;
+  const time=Cesium.JulianDate.addSeconds(start,(t*span+phase)%span,new Cesium.JulianDate());
+  property.addSample(time,Cesium.Cartesian3.fromDegrees(lon,lat,height));
+ }
+ property.setInterpolationOptions({interpolationDegree:1,interpolationAlgorithm:Cesium.LinearApproximation});
+ return property;
+}
+function movingEntity(viewer,{kind,name,route,height=0,speed=0,color,phase=0,icon='●',source='SIMULATED'}){
+ const now=Cesium.JulianDate.clone(viewer.clock.currentTime);
+ const span=3600,start=Cesium.JulianDate.addSeconds(now,-1800,new Cesium.JulianDate());
+ const position=makePathPosition(route,height,start,span,phase);
+ const entity=viewer.entities.add({
+  id:makeId(kind,Math.random().toString(36).slice(2,9)),
+  name,
+  position,
+  orientation:new Cesium.VelocityOrientationProperty(position),
+  point:{pixelSize:kind==='car'?5:kind==='plane'?10:kind==='ship'?9:8,color:Cesium.Color.fromCssColorString(color),outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:2,disableDepthTestDistance:kind==='plane'?Infinity:5000},
+  label:{text:icon+' '+name,font:'bold 10px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-18),scaleByDistance:new Cesium.NearFarScalar(1500,1,90000,.25),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,kind==='car'?35000:500000)},
+  path:kind==='plane'?{resolution:30,leadTime:0,trailTime:900,width:2,material:new Cesium.PolylineGlowMaterialProperty({glowPower:.18,color:Cesium.Color.fromCssColorString(color)})}:undefined,
+  properties:{kind,name,speed,altitude:height,route:source==='LIVE'?'Live position snapshot':'Procedural route',source}
+ });
+ return entity;
+}
+function Icon({name}){const d={globe:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-9 10h18M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',plane:'M2 16l20-6-20-6 4 6-4 6Zm4-6h12',ship:'M3 17h18l-3 4H7l-4-4Zm9-14v14m0-14 6 5H6l6-5Z',train:'M6 3h12v14H6zM8 21l2-4m6 4-2-4M6 11h12M9 7h.01M15 7h.01',car:'M5 16h14l-1-7H7l-2 7Zm2-7 2-4h6l2 4M7 18v2m10-2v2',layers:'M12 3 2 9l10 5 10-5-10-6Zm-10 11 10 5 10-5M2 18l10 5 10-5',clock:'M12 8v5l3 2M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20',pin:'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z'};return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d[name]||d.globe}/></svg>}
 export default function App(){
-const map=useRef(null),viewer=useRef(null),rain=useRef(null),buildingEntities=useRef([]),mapplsView=useRef(null),mapplsClient=useRef(null);
-const [weather,setWeather]=useState(null),[feed,setFeed]=useState('Connecting to weather provider…');
-const [now,setNow]=useState(new Date()),[selected,setSelected]=useState(null);
-const [layers,setLayers]=useState({places:true,traffic:true,weather:true,buildings:true,trees:true,roads:true,labels:true}),[photo,setPhoto]=useState(false),[ready,setReady]=useState(false),[buildingCount,setBuildingCount]=useState(0),[buildingStatus,setBuildingStatus]=useState('Loading 3D city data…'),[search,setSearch]=useState(''),[category,setCategory]=useState('All'),[mapplsActive,setMapplsActive]=useState(false),[worldStatus,setWorldStatus]=useState('Connecting to 3D city data…'),[lighting,setLighting]=useState('day'),[quality,setQuality]=useState('high'),[controlMode,setControlMode]=useState('orbit');
-useEffect(()=>{const t=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(t)},[]);
-useEffect(()=>{let dead=false;const load=async()=>{try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=13.0827&longitude=80.2707&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FKolkata');if(!r.ok)throw Error();const j=await r.json();if(!dead){setWeather(j.current);setFeed('Open-Meteo · current conditions')}}catch{if(!dead)setFeed('Weather feed temporarily unavailable')}};load();const t=setInterval(load,600000);return()=>{dead=true;clearInterval(t)}},[]);
-useEffect(()=>{
-const apiKey=import.meta.env.VITE_MAPPLS_WORLD_KEY;
-if(!apiKey||!map.current)return;
-let dead=false,view=null,startupTimer=null;
-const init=async()=>{
-try{
-const [{ImmersiveView,isSupported},{MapplsClient}]=await Promise.all([
-import('@mapplsworld/immersive'),
-import('@mapplsworld/sdk')
-]);
-if(dead)return;
-let fallbackStarted=false;
-const startCesiumFallback=async()=>{
-if(dead||fallbackStarted||!map.current)return;
-fallbackStarted=true;
-try{view?.destroy();}catch{}
-view=null;mapplsView.current=null;mapplsClient.current=null;
-map.current.innerHTML='';
-const ionToken=import.meta.env.VITE_CESIUM_ION_TOKEN;
-if(ionToken)Cesium.Ion.defaultAccessToken=ionToken;
-const fallback=new Cesium.Viewer(map.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:true,baseLayer:false});
-viewer.current=fallback;
-fallback.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',credit:'© OpenStreetMap contributors',maximumLevel:19}));
-fallback.scene.globe.enableLighting=true;fallback.scene.skyAtmosphere.show=true;
-fallback.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(C.lon,C.lat,10500),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0},duration:1.6});
-setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback is rendering · loading building tiles in the background…');setReady(true);
-places.forEach((p,index)=>fallback.entities.add({position:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,35),point:{pixelSize:13,color:Cesium.Color.fromCssColorString('#f2c66d'),outlineColor:Cesium.Color.fromCssColorString('#102331'),outlineWidth:3},label:{text:p.name,font:'bold 12px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:4,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-20),scaleByDistance:new Cesium.NearFarScalar(1200,1,30000,.35),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,35000)},properties:{placeName:p.name,type:p.type}}));
-const handler=new Cesium.ScreenSpaceEventHandler(fallback.scene.canvas);
-handler.setInputAction(movement=>{const hit=fallback.scene.pick(movement.position);const name=hit?.id?.properties?.placeName?.getValue?.();const p=places.find(item=>item.name===name);if(p){setSelected({...p,summary:placeInfo[p.name]||''});fallback.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,4200),duration:1.2});}},Cesium.ScreenSpaceEventType.LEFT_CLICK);
-const googleKey=import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-if(googleKey){
-try{
-setBuildingStatus('Loading Google Photorealistic 3D Tiles for Chennai…');
-const photorealistic=await Cesium.Cesium3DTileset.fromUrl('https://tile.googleapis.com/v1/3dtiles/root.json?key='+encodeURIComponent(googleKey),{showCreditsOnScreen:true});
-if(dead||fallback.isDestroyed())return;
-fallback.scene.primitives.add(photorealistic);
-setBuildingCount('PHOTO 3D');
-setBuildingStatus('Google Photorealistic 3D Tiles active · real-world 3D mesh coverage depends on Google availability for each area.');
-}catch(error){
-setBuildingStatus('Google 3D Tiles could not load. Check the Maps Tiles API key, billing and website restrictions.');
-if(ionToken){try{const buildings=await Cesium.createOsmBuildingsAsync();if(dead||fallback.isDestroyed())return;fallback.scene.primitives.add(buildings);setBuildingCount('GLOBAL 3D');setBuildingStatus('Google 3D unavailable; using Cesium OSM 3D buildings instead.');}catch{}}
-}
-}else if(ionToken){
-try{const buildings=await Cesium.createOsmBuildingsAsync();if(dead||fallback.isDestroyed())return;fallback.scene.primitives.add(buildings);setBuildingCount('GLOBAL 3D');setBuildingStatus('Cesium OSM Buildings · mapped 3D building tiles loaded; coverage and building detail vary by area.');}
-catch{setBuildingStatus('3D fallback active; building tiles could not load. Check the Cesium ion token.');}
-}else setBuildingStatus('3D fallback active with mapped place markers. Add Google Photorealistic 3D Tiles or a Cesium ion token for building geometry.');
-setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback active · Cesium building tiles');
-};
-if(!isSupported()){
-setWorldStatus('Mappls 3D is not supported on this device; loading the Cesium 3D fallback.');
-await startCesiumFallback();
-return;
-}
-const client=new MapplsClient({apiKey,baseUrl:'https://api.mappls.world'});
-mapplsClient.current=client;
-view=new ImmersiveView('cityverse-world',{
-apiKey,
-baseUrl:'https://api.mappls.world',
-camera:{lookAt:{lng:C.lon,lat:C.lat},distanceM:8500,heading:0,pitch:-48},
-controls:'orbit',
-lighting:'real',
-time:'local-time',
-quality:'auto',
-weather:'clear',
-language:'en',
-labels:true,
-collision:true,
-credit:{position:'bottom-right',inset:{y:68}}
-});
-mapplsView.current=view;
-view.setQuality('high');
-view.setLayerVisible('buildings',true);
-view.setLayerVisible('roads',true);
-view.setLayerVisible('water',true);
-places.forEach((p,index)=>view.addMarker({id:'city-place-'+index,position:[p.lon,p.lat],label:p.name,glyph:String((index%9)+1),color:'#f3c86b',kind:'pin'}));
-view.setControlMode('orbit');
-view.setLighting('day');
-view.on('mode',({mode})=>{if(!dead&&['orbit','walk','fly'].includes(mode))setControlMode(mode);});
-view.on('load',()=>{
-if(dead)return;
-if(startupTimer){clearTimeout(startupTimer);startupTimer=null;}
-setMapplsActive(true);
-setPhoto(true);
-try{view.setQuality('high');view.setLayerVisible('buildings',true);view.setLayerVisible('trees',true);view.setLayerVisible('roads',true);view.setLayerVisible('water',true);view.setLayerVisible('labels',true);view.setLayerVisible('markers',true);}catch{}
-setReady(true);
-setWorldStatus('Mappls World 3D scene connected');
-setBuildingStatus('Mappls World · streaming 3D city scene · building detail varies by neighbourhood coverage.');
-setBuildingCount('3D SCENE');
-});
-let fallbackTimer=null;
-view.on('status',status=>{
-if(dead)return;
-const detail=status.sceneDetail||'loading detail';
-setBuildingStatus('3D buildings: '+detail+' · terrain: '+status.terrain+' · imagery: '+status.imagery);
-if(status.scene==='unavailable'||status.sceneDetail==='none'){
-setWorldStatus('No Mappls 3D scene tiles for this area. Switching to mapped 3D building tiles…');
-if(!fallbackTimer)fallbackTimer=setTimeout(()=>startCesiumFallback(),1800);
-}
-if(status.scene==='live')setPhoto(true);
-});
-view.on('error',event=>{
-if(!dead){setWorldStatus('Mappls World error: '+(event?.message||'Loading the 3D fallback…'));if(!fallbackTimer)fallbackTimer=setTimeout(()=>startCesiumFallback(),1200);}
-});
-startupTimer=setTimeout(()=>{
-if(!dead&&!ready){
-setWorldStatus('Mappls 3D did not finish starting. Switching to the Cesium fallback…');
-startCesiumFallback();
-}
-},15000);
-view.on('click',async({pick})=>{
-if(!pick){setSelected(null);return;}
-const pickedName=pick.name||'';
-const markerPlace=places.find((p,index)=>pick.id==='city-place-'+index);
-const known=markerPlace||places.find(p=>p.name===pickedName);
-if(known){fly(known);return;}
-const initial={name:pickedName||('Selected '+pick.kind),type:pick.kind||'Mapped feature',height:'',summary:'Explore this feature in the 3D Chennai scene.'};
-setSelected(initial);
-if(!pick.mid)return;
-try{
-const feature=await client.http.get('/features/'+pick.mid,{near:pick.coordinate?.lat+','+pick.coordinate?.lng});
-const properties=feature?.properties||{};
-setSelected(prev=>({...prev,name:properties.name||properties['addr:housename']||pickedName||'Mapped feature',type:properties.amenity||properties.building||pick.kind||'Mapped feature',height:properties.height?String(properties.height)+' m':''}));
-}catch{}
-});
-setWorldStatus('Connecting to Mappls World 3D Chennai…');
-}catch(error){
-if(!dead){
-setWorldStatus('Mappls 3D could not initialise: '+(error?.message||'Starting the Cesium building fallback…'));
-await startCesiumFallback();
-}
-}
-};
-init();
-return()=>{
-dead=true;
-if(startupTimer)clearTimeout(startupTimer);
-view?.destroy();
-mapplsView.current=null;
-mapplsClient.current=null;
-};
-},[]);
-useEffect(()=>{
-if(!weather||!mapplsView.current)return;
-const code=weather.weather_code;
-const condition=code>=95?'storm':code>=80||code>=51?'rain':[45,48].includes(code)?'fog':code===3?'overcast':[1,2].includes(code)?'fair':'clear';
-try{mapplsView.current.setWeather(condition);}catch{}
-},[weather]);
-useEffect(()=>{
-if(!mapplsView.current)return;
-try{
-mapplsView.current.setLayerVisible('markers',layers.places);
-mapplsView.current.setLayerVisible('traffic',layers.traffic);
-mapplsView.current.setLayerVisible('labels',layers.labels&&layers.places);
-mapplsView.current.setLayerVisible('buildings',layers.buildings);
-mapplsView.current.setLayerVisible('trees',layers.trees);
-mapplsView.current.setLayerVisible('roads',layers.roads);
-}catch{}
-},[layers,mapplsActive]);
-useEffect(()=>{
-if(import.meta.env.VITE_MAPPLS_WORLD_KEY)return;
-if(!map.current||viewer.current)return;
-const v=new Cesium.Viewer(map.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:true,requestRenderMode:false,baseLayer:false});
-viewer.current=v;
-const osmProvider=new Cesium.UrlTemplateImageryProvider({url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',credit:'© OpenStreetMap contributors',maximumLevel:19});
-v.imageryLayers.addImageryProvider(osmProvider);
-v.scene.globe.show=true;v.scene.globe.baseColor=Cesium.Color.fromCssColorString('#dce5e8');v.scene.globe.enableLighting=true;v.scene.skyAtmosphere.show=true;v.scene.fog.enabled=true;
-v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(C.lon,C.lat,26000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0},duration:2});
-const ionToken=import.meta.env.VITE_CESIUM_ION_TOKEN;
-if(ionToken){
-  Cesium.Ion.defaultAccessToken=ionToken;
-  Cesium.createOsmBuildingsAsync().then(osmBuildings=>{
-    if(v.isDestroyed())return;
-    v.scene.primitives.add(osmBuildings);
-    setBuildingCount('GLOBAL');
-    setBuildingStatus('Cesium OSM Buildings · global 3D building tiles loaded; per-building detail varies by OpenStreetMap coverage.');
-  }).catch(()=>{
-    setBuildingStatus('Cesium ion building tiles could not load. Check the VITE_CESIUM_ION_TOKEN setting.');
-  });
-}
-let buildingTimer=null,buildingAbort=null,lastBuildingBox='';
-const loadMappedBuildings=async()=>{
-if(ionToken)return;
-const rect=v.camera.computeViewRectangle(v.scene.globe.ellipsoid);if(!rect)return;
-const cameraHeight=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;
-const west=Cesium.Math.toDegrees(rect.west),south=Cesium.Math.toDegrees(rect.south),east=Cesium.Math.toDegrees(rect.east),north=Cesium.Math.toDegrees(rect.north);
-const area=(east-west)*(north-south);
-if(cameraHeight>9500||area>0.012){setBuildingStatus('Zoom closer to a neighbourhood for mapped 3D building footprints.');return;}
-const box=[west,south,east,north].map(x=>x.toFixed(3)).join(',');
-if(box===lastBuildingBox)return;lastBuildingBox=box;
-if(buildingAbort)buildingAbort.abort();buildingAbort=new AbortController();
-setBuildingStatus('Loading OpenStreetMap building footprints…');
-const query='[out:json][timeout:20];way["building"]('+south+','+west+','+north+','+east+');out body geom;';
-const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let data=null;
-for(const endpoint of endpoints){try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:buildingAbort.signal});if(!response.ok)throw Error('Overpass '+response.status);data=await response.json();break;}catch(err){if(err.name==='AbortError')return;}}
-if(!data){setBuildingStatus('Building data service is busy. Try again in a moment.');return;}
-if(v.isDestroyed())return;
-buildingEntities.current.forEach(entity=>v.entities.remove(entity));buildingEntities.current=[];
-const features=(data.elements||[]).filter(item=>item.type==='way'&&item.geometry?.length>=4).slice(0,900);
-for(const feature of features){
-const coords=[];for(const point of feature.geometry)coords.push(point.lon,point.lat);
-const tags=feature.tags||{},rawHeight=parseFloat(tags.height),levels=parseFloat(tags['building:levels']);
-const height=Math.min(180,Math.max(4,Number.isFinite(rawHeight)?rawHeight:(Number.isFinite(levels)?levels*3:9)));
-const entity=v.entities.add({polygon:{hierarchy:Cesium.Cartesian3.fromDegreesArray(coords),height:0,extrudedHeight:height,material:Cesium.Color.fromCssColorString('#89bac6').withAlpha(.52),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d9f4f0').withAlpha(.45)},properties:{osmBuildingId:feature.id,building:true,heightSource:tags.height?'OSM height':tags['building:levels']?'OSM levels':'estimated 9m'}});
-buildingEntities.current.push(entity);
-}
-setBuildingCount(features.length);
-setBuildingStatus(features.length?'OpenStreetMap · '+features.length+' mapped footprints; heights may be estimated':'No mapped building footprints in this view.');
-};
-const scheduleBuildings=()=>{clearTimeout(buildingTimer);buildingTimer=setTimeout(loadMappedBuildings,1400);};
-if(!ionToken){v.camera.moveEnd.addEventListener(scheduleBuildings);buildingTimer=setTimeout(loadMappedBuildings,3200);}
-places.forEach(p=>v.entities.add({position:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,40),point:{pixelSize:13,color:Cesium.Color.fromCssColorString('#f2c66d'),outlineColor:Cesium.Color.fromCssColorString('#102331'),outlineWidth:3},label:{text:p.name,font:'bold 13px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:4,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-21),scaleByDistance:new Cesium.NearFarScalar(1200,1.15,38000,.45),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,42000)},properties:{placeName:p.name,type:p.type}}));
-const clickHandler=new Cesium.ScreenSpaceEventHandler(v.scene.canvas);
-clickHandler.setInputAction(movement=>{
-  const hit=v.scene.pick(movement.position);
-  const name=hit?.id?.properties?.placeName?.getValue?.();
-  if(name){const place=places.find(p=>p.name===name);if(place){setSelected(place);return;}}
-  if(hit&&typeof hit.getProperty==='function'){
-    const get=key=>{try{return hit.getProperty(key)}catch{return undefined}};
-    const buildingName=get('name')||get('addr:housename')||get('building')||'Mapped building';
-    const street=get('addr:street'),number=get('addr:housenumber'),height=get('height')||get('cesium#estimatedHeight');
-    const address=[number,street].filter(Boolean).join(' ');
-    setSelected({name:buildingName,type:address||'OpenStreetMap building record',height:height?String(height)+' m':''});
-  }
-},Cesium.ScreenSpaceEventType.LEFT_CLICK);
-const key=import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-if(key){Cesium.Cesium3DTileset.fromUrl('https://tile.googleapis.com/v1/3dtiles/root.json?key='+encodeURIComponent(key),{showCreditsOnScreen:true}).then(t=>{if(!v.isDestroyed()){v.scene.primitives.add(t);setPhoto(true)}}).catch(()=>setPhoto(false))}
-const routes=[[[80.2707,13.0827],[80.2337,13.0418],[80.21,13.02]],[[80.2707,13.0827],[80.257,13.0063],[80.227,12.901]],[[80.2707,13.0827],[80.2824,13.05],[80.3,13.02]]],dots=[];
-routes.forEach((route,k)=>{const pos=route.map(x=>Cesium.Cartesian3.fromDegrees(x[0],x[1],18));v.entities.add({polyline:{positions:pos,width:4,material:new Cesium.PolylineGlowMaterialProperty({glowPower:.18,color:k===1?Cesium.Color.ORANGE:Cesium.Color.fromCssColorString('#5de3c5').withAlpha(.8)})}});for(let n=0;n<4;n++)dots.push({entity:v.entities.add({position:pos[0],point:{pixelSize:6,color:k===1?Cesium.Color.ORANGE:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:1}}),route,phase:n/4})});
-let tick=0;const traffic=setInterval(()=>{tick+=.008;dots.forEach(d=>{const t=(tick+d.phase)%1,s=t*(d.route.length-1),i=Math.min(Math.floor(s),d.route.length-2),f=s-i,a=d.route[i],b=d.route[i+1];d.entity.position=Cesium.Cartesian3.fromDegrees(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,18)})},100);
-setReady(true);return()=>{clearInterval(traffic);clearTimeout(buildingTimer);buildingAbort?.abort();clickHandler.destroy();buildingEntities.current=[];if(!v.isDestroyed())v.destroy();viewer.current=null}
-},[]);
-useEffect(()=>{const v=viewer.current;if(!v)return;v.entities.values.forEach(e=>{if(e.properties?.placeName)e.show=layers.places;if(e.polyline)e.show=layers.traffic;if(e.point&&!e.properties?.placeName)e.show=layers.traffic})},[layers]);
-useEffect(()=>{const el=rain.current;if(!el)return;const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(55,1,.1,100);camera.position.z=5;let renderer;try{renderer=new THREE.WebGLRenderer({canvas:el,alpha:true,antialias:false})}catch{return}renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));const count=weather&&weather.precipitation>0?500:0,pos=new Float32Array(Math.max(count,1)*3);for(let i=0;i<count;i++){pos[i*3]=(Math.random()-.5)*12;pos[i*3+1]=Math.random()*8-4}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({color:0xa9d9ff,size:.025,transparent:true,opacity:.7}));scene.add(points);const resize=()=>{renderer.setSize(el.clientWidth,el.clientHeight,false);camera.aspect=el.clientWidth/Math.max(el.clientHeight,1);camera.updateProjectionMatrix()};resize();addEventListener('resize',resize);let raf;const draw=()=>{for(let i=0;i<count;i++){pos[i*3+1]-=.075;if(pos[i*3+1]<-4)pos[i*3+1]=4}geo.attributes.position.needsUpdate=true;renderer.render(scene,camera);raf=requestAnimationFrame(draw)};if(count)draw();else renderer.render(scene,camera);return()=>{cancelAnimationFrame(raf);removeEventListener('resize',resize);geo.dispose();points.material.dispose();renderer.dispose()}},[weather]);
-const loadPlaceDetails=async p=>{
-const client=mapplsClient.current;
-if(!client)return;
-setSelected(prev=>prev?.name===p.name?{...prev,reviewsLoading:true}:prev);
-try{
-const result=await client.search.text({q:p.name,near:{lat:p.lat,lng:p.lon},limit:5});
-const items=result?.items||[];
-const exact=items.find(item=>(item.name||'').trim().toLowerCase()==p.name.trim().toLowerCase());
-const match=exact||items[0];
-if(!match?.id)throw new Error('No place record returned');
-const [detail,reviews]=await Promise.all([client.places.get(match.id),client.places.reviews(match.id,{limit:4})]);
-setSelected(prev=>prev?.name===p.name?{...prev,mapplsId:match.id,address:detail?.address?.formatted||'',summary:detail?.summary||placeInfo[p.name]||'Explore this Chennai landmark.',rating:reviews?.rating||detail?.rating||match.rating||null,reviews:reviews?.items||[],reviewsLoading:false}:prev);
-}catch{
-setSelected(prev=>prev?.name===p.name?{...prev,summary:placeInfo[p.name]||'Explore this Chennai landmark.',reviews:[],reviewsLoading:false,reviewsUnavailable:true}:prev);
-}
-};
-const fly=p=>{
-setSelected({...p,summary:placeInfo[p.name]||'Explore this Chennai landmark.',reviewsLoading:!!mapplsClient.current});
-if(mapplsClient.current)loadPlaceDetails(p);
-if(mapplsView.current){
-mapplsView.current.flyTo({lookAt:{lng:p.lon,lat:p.lat},distanceM:3600,heading:0,pitch:-42},{durationMs:1700});
-return;
-}
-viewer.current?.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,4500),duration:1.7});
-};
-const zoomMap=direction=>{const world=mapplsView.current;if(world){try{const camera=world.getCamera();const look=world.getLookAt();const target=look?.lookAt||{lng:camera.position?.lng??C.lon,lat:camera.position?.lat??C.lat,altitudeM:0};const current=Number(look?.distanceM)||Math.max(250,Number(camera.position?.altitudeM)||8500);const distance=Math.max(120,Math.min(180000,current*(direction>0?0.62:1.62)));world.setCamera({lookAt:{lng:target.lng,lat:target.lat,altitudeM:target.altitudeM||0},distanceM:distance,heading:Number.isFinite(look?.heading)?look.heading:(camera.heading||0),pitch:Number.isFinite(look?.pitch)?look.pitch:(camera.pitch||-48)},{animate:true,durationMs:550,easing:'ease-out'});return;}catch(error){setWorldStatus('Zoom control error: '+(error?.message||'Please drag or scroll the 3D map.'));return;}}const v=viewer.current;if(v&&!v.isDestroyed()){const camera=v.camera;const current=Cesium.Cartographic.fromCartesian(camera.positionWC).height;const distance=Math.max(80,Math.min(50000,current*.22));direction>0?camera.zoomIn(distance):camera.zoomOut(Math.max(1500,current*.28));v.scene.requestRender();}};
-const time=now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
-return <main className="shell"><header className="topbar"><div className="brand"><div className="mark"><Icon name="city" size={20}/></div><div><b>CITYVERSE<span>3D</span></b><small>LIVING CITY INTELLIGENCE</small></div></div><div className="location"><i/> CHENNAI · TAMIL NADU <span>/ EARTH VIEW</span></div><div className="right"><label>● {mapplsActive?'WORLD ENGINE ONLINE':'CITY ENGINE ONLINE'}</label><time>{time}</time></div></header><div className="workspace"><aside className="sidebar"><div className="eyebrow">CITY OVERVIEW</div><h1>Chennai,<br/><em>in motion.</em></h1><p className="intro">A spatial window into the city. Explore its districts, coastline and connected places in an interactive 3D environment.</p><div className="date">{now.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})} · IST</div><hr/><div className="section">ATMOSPHERE <span>LIVE FEED</span></div><div className="weather"><div className="weather-top"><strong>{weather?glyph(weather.weather_code):'◌'} &nbsp;{weather?Math.round(weather.temperature_2m)+'°':'--°'}</strong><small>Chennai · current conditions</small></div><div className="stats"><div><small>HUMIDITY</small><b>{weather?weather.relative_humidity_2m+'%':'--'}</b></div><div><small>WIND</small><b>{weather?weather.wind_speed_10m+' km/h':'--'}</b></div><div><small>RAIN</small><b>{weather?weather.precipitation+' mm':'--'}</b></div></div><footer>{feed}</footer></div><div className="section layer-title">MAP LAYERS <span>CONTROL</span></div>{[['places','Places & landmarks','36 curated Chennai places'],['buildings','3D buildings','Show mapped building geometry'],['trees','Trees & green cover','Where 3D data is available'],['roads','Road network','Show road geometry'],['labels','Map labels','Names and local labels'],['traffic','Traffic overlay','Visual traffic layer · availability varies'],['weather','Weather effects','Live conditions from weather feed']].map(([k,n,d])=><div className="layer" key={k}><div><b>{n}</b><small>{d}</small></div><button className={layers[k]?'switch active':'switch'} onClick={()=>setLayers(x=>({...x,[k]:!x[k]}))}><i/></button></div>)}<hr/><div className="section">3D CITY DATA <span>{buildingCount} LOADED</span></div><div className="building-note">{mapplsActive?worldStatus:buildingStatus}</div><div className="section">EXPLORE CHENNAI <span>{places.length} LOCATIONS</span></div><p className="review-hint">Select a landmark to see its overview and open genuine visitor reviews, photos and directions.</p><input className="place-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search Chennai locations…"/><select className="category-select" value={category} onChange={e=>setCategory(e.target.value)}><option>All</option>{[...new Set(places.map(p=>p.type))].sort().map(type=><option key={type}>{type}</option>)}</select><div className="places">{places.filter(p=>(p.name.toLowerCase().includes(search.toLowerCase())||p.type.toLowerCase().includes(search.toLowerCase()))&&(category==='All'||p.type===category)).map((p,i)=><button key={p.name} className={selected?.name===p.name?'chosen':''} onClick={()=>fly(p)}><small>{String(i+1).padStart(2,'0')}</small><span><b>{p.name}</b><em>{p.type}</em></span>↗</button>)}</div><div className="foot">REAL MAP DATA · LIVE WEATHER · PLACE DISCOVERY<br/>BUILT FOR A MORE CONNECTED WORLD<br/>v0.1.0 · CHENNAI PILOT</div></aside><section className="mapstage"><div id="cityverse-world" ref={map} className="cesiummap"/><canvas ref={rain} className="rain" style={{display:layers.weather?'block':'none'}}/><div className="maptop"><span>◉ &nbsp;3D CITY VIEW</span><span>{mapplsActive?'MAPPLS WORLD · IMMERSIVE 3D':photo?'CESIUM 3D BUILDINGS':'OPEN-DATA 3D PREVIEW'}</span></div><div className="controls"><button onClick={()=>mapplsView.current?mapplsView.current.setCamera({lookAt:{lng:C.lon,lat:C.lat},distanceM:8500,heading:0,pitch:-48},{animate:true,durationMs:1500}):viewer.current?.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(C.lon,C.lat,12000),duration:1.5})}><Icon name="pin"/> CHENNAI</button><button aria-label="Zoom in" onClick={()=>zoomMap(1)}><Icon name="plus" size={17}/></button><button aria-label="Zoom out" onClick={()=>zoomMap(-1)}><Icon name="minus" size={17}/></button><button aria-label="Rotate view" onClick={()=>{if(mapplsView.current){const c=mapplsView.current.getCamera();const t=mapplsView.current.getLookAt()||{lng:C.lon,lat:C.lat};mapplsView.current.setCamera({lookAt:{lng:t.lng,lat:t.lat},distanceM:c.position?.altitudeM||5000,heading:(c.heading||0)+35,pitch:c.pitch||-48},{animate:true,durationMs:500});}else if(viewer.current)viewer.current.camera.rotateRight(.25);}}><Icon name="rotate" size={16}/></button><button onClick={()=>{const next=lighting==='day'?'night':'day';setLighting(next);mapplsView.current?.setLighting(next);}}><Icon name="sun"/> {lighting.toUpperCase()}</button><button disabled={!mapplsActive||!mapplsView.current} title={!mapplsActive?'Walk mode is available when the Mappls World 3D engine is active':'Switch between orbit and ground-level walk'} onClick={()=>{const next=controlMode==='walk'?'orbit':'walk';try{if(!mapplsView.current)return;mapplsView.current.setControlMode(next);setControlMode(next);setWorldStatus(next==='walk'?'Walk mode active · use W/A/S/D or arrow keys to move and drag to look.':'Orbit mode active · drag to pan and scroll to zoom.');}catch(error){setWorldStatus('Could not change camera mode: '+(error?.message||'Map engine rejected the mode.'));}}}><Icon name="orbit"/> {mapplsActive?controlMode.toUpperCase():'WALK N/A'}</button><button onClick={()=>{const next=quality==='high'?'ultra':'high';setQuality(next);mapplsView.current?.setQuality(next);}}><Icon name="spark"/> {quality.toUpperCase()}</button></div>{!ready&&<div className="loading">INITIALISING CITY ENGINE</div>}{selected&&<div className="selected"><button onClick={()=>setSelected(null)}>×</button><small>CHENNAI PLACE PROFILE</small><b>{selected.name}</b><span>{selected.type} · Chennai, Tamil Nadu</span>{selected.address&&<span>{selected.address}</span>}<p>{selected.summary||placeInfo[selected.name]||'Explore this Chennai location in the interactive 3D city view.'}</p>{selected.rating&&<div className="place-rating"><strong>★ {Number(selected.rating.value||0).toFixed(1)} / 5</strong><span>{selected.rating.count||0} ratings · {selected.rating.source||'Mappls'}</span></div>}{selected.reviewsLoading&&<span>Loading visitor reviews…</span>}{selected.reviews?.length>0&&<div className="review-list">{selected.reviews.map(review=><article key={review.id}><strong>★ {review.rating}/5 · {review.user?.name||'Visitor'}</strong><p>{review.text}</p></article>)}</div>}{!selected.reviewsLoading&&!selected.reviews?.length&&<span>{selected.reviewsUnavailable?'Mappls reviews are not available for this place yet.':'No Mappls reviews have been published for this place yet.'}</span>}<a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selected.name+' Chennai India')}`} target="_blank" rel="noreferrer">More reviews, photos & directions ↗</a>{selected.height&&<span>Mapped height: {selected.height}</span>}</div>}<div className="legend">● CITY PLACES &nbsp;&nbsp; ━ ROUTE DEMO</div><div className="coords">13.0827° N &nbsp; 80.2707° E &nbsp; | &nbsp; 5 KM</div><div className="disclaimer" style={{display:mapplsActive?'none':'block'}}>© OpenStreetMap contributors · Building footprints come from OpenStreetMap; untagged heights are estimated. Moving traffic is simulated, not live. {worldStatus}</div></section></div></main>
+ const mapRef=useRef(null),viewerRef=useRef(null),entitiesRef=useRef([]),roadsRef=useRef([]),followRef=useRef(null);
+ const [status,setStatus]=useState('Starting Cesium world…'),[terrainStatus,setTerrainStatus]=useState('Terrain loading'),[feed,setFeed]=useState('Procedural transport simulation'),[selected,setSelected]=useState(null),[follow,setFollow]=useState(false);
+ const [layers,setLayers]=useState({oceans:true,buildings:true,planes:true,ships:true,ground:true,roads:true});
+ const [liveClock,setLiveClock]=useState(true),[timeValue,setTimeValue]=useState(12),[night,setNight]=useState(false),[height,setHeight]=useState(0),[counts,setCounts]=useState({planes:0,ships:0,ground:0}),[worldReady,setWorldReady]=useState(false);
+ const [clockLabel,setClockLabel]=useState('--:--:--'),[cameraName,setCameraName]=useState('CHENNAI OVERVIEW');
+ const token=import.meta.env.VITE_CESIUM_ION_TOKEN;
+ const visibleEntities=useMemo(()=>entitiesRef.current,[]);
+ useEffect(()=>{
+  if(!mapRef.current)return;
+  let disposed=false,raf=0,clockTimer=0,liveTimer=0,overpassAbort=null;
+  const viewer=new Cesium.Viewer(mapRef.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:true,requestRenderMode:false,maximumRenderTimeChange:Infinity,terrainProvider:undefined,baseLayer:false});
+  viewerRef.current=viewer;
+  viewer.scene.globe.enableLighting=true;
+  viewer.scene.globe.showWaterEffect=true;
+  viewer.scene.skyAtmosphere.show=true;
+  viewer.scene.fog.enabled=true;
+  viewer.scene.globe.depthTestAgainstTerrain=true;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance=80;
+  viewer.scene.screenSpaceCameraController.maximumZoomDistance=45000000;
+  viewer.clock.clockRange=Cesium.ClockRange.LOOP_STOP;
+  viewer.clock.multiplier=1;
+  viewer.clock.shouldAnimate=true;
+  const handler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  handler.setInputAction(m=>{const hit=viewer.scene.pick(m.position);const entity=hit?.id;if(entity?.properties?.kind){const p=entity.properties;setSelected({id:entity.id,name:p.name?.getValue(viewer.clock.currentTime)||entity.name,kind:p.kind?.getValue(viewer.clock.currentTime),speed:p.speed?.getValue(viewer.clock.currentTime),altitude:p.altitude?.getValue(viewer.clock.currentTime),route:p.route?.getValue(viewer.clock.currentTime),source:p.source?.getValue(viewer.clock.currentTime)});setFollow(false);viewer.trackedEntity=undefined;}},Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  const tick=()=>{if(disposed)return;const date=Cesium.JulianDate.toDate(viewer.clock.currentTime);setClockLabel(date.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'}));setHeight(Math.round(Cesium.Cartographic.fromCartesian(viewer.camera.positionWC).height));raf=requestAnimationFrame(tick)};
+  tick();
+  const preset=PRESETS[1];viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(preset.lon,preset.lat,preset.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(-58),roll:0},duration:0});
+  const initialize=async()=>{
+   if(token){
+    Cesium.Ion.defaultAccessToken=token;
+    try{const terrain=await Cesium.createWorldTerrainAsync({requestWaterMask:true,requestVertexNormals:true});if(!disposed){viewer.terrainProvider=terrain;setTerrainStatus('Cesium World Terrain · water masks + vertex normals');}}
+    catch(e){setTerrainStatus('World Terrain unavailable · ellipsoid fallback');}
+    try{const buildings=await Cesium.createOsmBuildingsAsync();if(!disposed){buildings.show=true;viewer.scene.primitives.add(buildings);buildingsRef.current=buildings;setStatus('Global OSM 3D buildings streaming');}}
+    catch(e){setStatus('OSM Buildings unavailable · check Cesium ion asset access');}
+   }else setTerrainStatus('No ion token · ellipsoid terrain; add VITE_CESIUM_ION_TOKEN');
+   if(disposed)return;
+   viewer.scene.globe.showWaterEffect=true;
+   const addSim=()=>{
+    const planes=[];
+    for(let i=0;i<18;i++){
+     const a=AIRPORTS[i%AIRPORTS.length],b=AIRPORTS[(i+1+(i%3))%AIRPORTS.length];
+     const route=[[a.lon,a.lat],[a.lon+(b.lon-a.lon)*.33,a.lat+(b.lat-a.lat)*.33],[a.lon+(b.lon-a.lon)*.67,a.lat+(b.lat-a.lat)*.67],[b.lon,b.lat]];
+     planes.push(movingEntity(viewer,{kind:'plane',name:'CV'+String(410+i),route,height:8500+(i%5)*900,speed:680+(i%4)*55,color:COLORS.plane,phase:i*173,icon:'✈'}));
+    }
+    const ships=[];
+    for(let i=0;i<18;i++){const route=SHIP_LANES[i%SHIP_LANES.length];ships.push(movingEntity(viewer,{kind:'ship',name:['MV Coromandel','Bay Trader','Eastern Star','Ocean Meridian','Chennai Express'][i%5],route,height:0,speed:22+(i%7)*2,color:COLORS.ship,phase:i*197,icon:'◆'}));}
+    const ground=[];
+    for(let i=0;i<10;i++){const route=CHENNAI_ROADS[i%CHENNAI_ROADS.length];ground.push(movingEntity(viewer,{kind:'train',name:i%2?'Chennai Metro Blue Line':'Suburban EMU',route,height:i%2?35:8,speed:48+(i%3)*8,color:COLORS.train,phase:i*130,icon:'▰'}));}
+    for(let i=0;i<24;i++){const route=CHENNAI_ROADS[i%CHENNAI_ROADS.length];ground.push(movingEntity(viewer,{kind:i%4===0?'bus':'vehicle',name:i%4===0?'MTC Bus '+(21+i):'Road vehicle '+(i+1),route,height:4,speed:i%4===0?28:35+(i%6)*4,color:i%4===0?COLORS.bus:COLORS.car,phase:i*71,icon:i%4===0?'▰':'•'}));}
+    entitiesRef.current=[...planes,...ships,...ground];setCounts({planes:planes.length,ships:ships.length,ground:ground.length});
+    const wakes=ships.map((ship,i)=>viewer.entities.add({polyline:{positions:new Cesium.CallbackProperty(()=>{const p=ship.position?.getValue(viewer.clock.currentTime);if(!p)return [];const c=Cesium.Cartographic.fromCartesian(p);return [Cesium.Cartesian3.fromRadians(c.longitude-.012,c.latitude-.008,0),p]},false),width:2,material:new Cesium.PolylineGlowMaterialProperty({glowPower:.12,color:Cesium.Color.WHITE.withAlpha(.55)})}}));
+    entitiesRef.current.push(...wakes);
+   };
+   addSim();
+   try{
+    const response=await fetch('https://opensky-network.org/api/states/all?lamin=-90&lomin=-180&lamax=90&lomax=180',{signal:AbortSignal.timeout(7000)});
+    if(response.ok){const data=await response.json();const states=(data.states||[]).filter(s=>s[5]!=null&&s[6]!=null&&s[7]!=null).slice(0,30);if(states.length){for(let i=0;i<Math.min(states.length,entitiesRef.current.filter(e=>e.properties?.kind?.getValue(viewer.clock.currentTime)==='plane').length);i++){const s=states[i],entity=entitiesRef.current.filter(e=>e.properties?.kind?.getValue(viewer.clock.currentTime)==='plane')[i];entity.position=new Cesium.ConstantPositionProperty(Cesium.Cartesian3.fromDegrees(s[5],s[6],Math.max(1000,s[7])));entity.name=(s[1]||'OpenSky aircraft').trim();entity.properties.source='LIVE';entity.properties.speed=Math.round((s[9]||0)*1.944);entity.properties.altitude=Math.round(s[7]);}setFeed('OpenSky snapshot + procedural fallback · '+states.length+' aircraft received');}}
+   }catch{setFeed('OpenSky unavailable / rate-limited · procedural aircraft active');}
+   if(disposed)return;
+   setStatus('3D world online · procedural transport simulation active');setWorldReady(true);
+   const query='[out:json][timeout:18];(way["highway"](12.88,80.12,13.18,80.38);way["railway"](12.88,80.12,13.18,80.38););out geom;';
+   overpassAbort=new AbortController();
+   try{const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:overpassAbort.signal});if(res.ok){const data=await res.json();for(const way of (data.elements||[]).slice(0,250)){const coords=way.geometry?.flatMap(p=>[p.lon,p.lat])||[];if(coords.length<4)continue;const railway=!!way.tags?.railway;const entity=viewer.entities.add({polyline:{positions:Cesium.Cartesian3.fromDegreesArray(coords),width:railway?3:1.4,material:railway?Cesium.Color.fromCssColorString('#e2b96c').withAlpha(.8):Cesium.Color.fromCssColorString('#66a2b8').withAlpha(.45)}});roadsRef.current.push(entity);}setStatus('3D world online · '+roadsRef.current.length+' OSM road / rail segments');}}
+   catch{setStatus('3D world online · road overlay using procedural corridors');}
+  };
+  initialize();
+  liveTimer=window.setInterval(()=>{if(disposed)return;const altitude=Cesium.Cartographic.fromCartesian(viewer.camera.positionWC).height;entitiesRef.current.forEach(e=>{const kind=e.properties?.kind?.getValue(viewer.clock.currentTime);if(kind==='vehicle'||kind==='bus'||kind==='train')e.show=layersRef.current.ground&&altitude<35000;});},1500);
+  clockTimer=window.setInterval(()=>{if(disposed)return;viewer.clock.shouldAnimate=clockRef.current;},500);
+  return()=>{disposed=true;cancelAnimationFrame(raf);clearInterval(liveTimer);clearInterval(clockTimer);overpassAbort?.abort();handler.destroy();if(!viewer.isDestroyed())viewer.destroy();viewerRef.current=null;entitiesRef.current=[];roadsRef.current=[];};
+ },[token]);
+ const layersRef=useRef(layers),clockRef=useRef(liveClock),buildingsRef=useRef(null);
+ useEffect(()=>{layersRef.current=layers;const v=viewerRef.current;if(!v)return;const altitude=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;entitiesRef.current.forEach(e=>{const k=e.properties?.kind?.getValue(v.clock.currentTime);if(k==='plane')e.show=layers.planes;else if(k==='ship')e.show=layers.ships;else if(k==='train'||k==='bus'||k==='vehicle')e.show=layers.ground&&altitude<35000;});roadsRef.current.forEach(e=>e.show=layers.roads);if(buildingsRef.current)buildingsRef.current.show=layers.buildings;v.scene.globe.showWaterEffect=layers.oceans;},[layers]);
+ useEffect(()=>{clockRef.current=liveClock;const v=viewerRef.current;if(v)v.clock.shouldAnimate=liveClock;},[liveClock]);
+ useEffect(()=>{const v=viewerRef.current;if(!v)return;const d=new Date();d.setHours(Math.floor(timeValue),Math.round((timeValue%1)*60),0,0);v.clock.currentTime=Cesium.JulianDate.fromDate(d);v.scene.globe.enableLighting=true;v.scene.requestRender();},[timeValue]);
+ const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:-55),roll:0},duration:2.2});};
+ const followVehicle=()=>{const v=viewerRef.current;const entity=entitiesRef.current.find(e=>e.id===selected?.id);if(v&&entity){v.trackedEntity=entity;setFollow(true);}};
+ const toggle=k=>setLayers(x=>({...x,[k]:!x[k]}));
+ const layerRows=[['oceans','Oceans','Terrain water masks & wave effect'],['buildings','3D buildings','Global mapped building tiles'],['planes','Aircraft','OpenSky snapshot + simulation'],['ships','Ships','Procedural shipping lanes'],['ground','Ground transport','Metro, rail, buses and traffic'],['roads','Road & rail geometry','OpenStreetMap network']];
+ return <main className="world-app">
+  <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
+  <section className="world-map"><div ref={mapRef} className="world-canvas"/>
+   <div className="world-presets"><div className="hud-label">CAMERA DESTINATIONS</div><div className="preset-scroll">{PRESETS.map(p=><button key={p.id} onClick={()=>flyTo(p)} className={cameraName===p.label.toUpperCase()?'active':''}><Icon name={p.id==='global'?'globe':'pin'}/>{p.label}</button>)}</div></div>
+   <div className="world-layers"><div className="hud-label"><Icon name="layers"/> LIVE LAYERS</div>{layerRows.map(([k,n,d])=><button key={k} className="layer-row" onClick={()=>toggle(k)}><span><b>{n}</b><small>{d}</small></span><i className={layers[k]?'on':''}/></button>)}</div>
+   <div className="world-telemetry"><div className="hud-label">WORLD TELEMETRY</div><div className="telemetry-grid"><div><Icon name="plane"/><b>{counts.planes}</b><small>AIRCRAFT</small></div><div><Icon name="ship"/><b>{counts.ships}</b><small>SHIPS</small></div><div><Icon name="train"/><b>{counts.ground}</b><small>GROUND</small></div></div><p>{feed}</p><p>{terrainStatus}</p><p>CAMERA ALTITUDE · {(height/1000).toFixed(1)} KM</p></div>
+   <div className="world-clock-slider"><div><span>TIME OF DAY</span><b>{String(Math.floor(timeValue)).padStart(2,'0')}:{String(Math.round((timeValue%1)*60)).padStart(2,'0')} IST</b></div><input type="range" min="0" max="23.99" step=".05" value={timeValue} onChange={e=>{setTimeValue(Number(e.target.value));setLiveClock(false)}}/><div className="time-marks"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>
+   {selected&&<div className="entity-card"><button className="card-close" onClick={()=>{setSelected(null);setFollow(false);if(viewerRef.current)viewerRef.current.trackedEntity=undefined}}>×</button><div className="hud-label">ENTITY TELEMETRY · {selected.source||'SIMULATED'}</div><h3>{selected.name}</h3><span className="entity-kind">{selected.kind?.toUpperCase()}</span><div className="entity-data"><div><small>SPEED</small><b>{selected.speed||'—'} km/h</b></div><div><small>ALTITUDE</small><b>{selected.altitude||0} m</b></div><div><small>ROUTE</small><b>{selected.route||'—'}</b></div></div><button className="follow-button" onClick={followVehicle}>{follow?'FOLLOWING VEHICLE':'FOLLOW VEHICLE'}</button></div>}
+   <div className="map-credit">CESIUM 3D GLOBE · TERRAIN / BUILDINGS / TRANSPORT · SIMULATED DATA IS LABELLED</div>
+  </section>
+ </main>
 }
