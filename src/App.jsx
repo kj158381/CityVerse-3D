@@ -114,10 +114,23 @@ setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback is rendering �
 places.forEach((p,index)=>fallback.entities.add({position:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,35),point:{pixelSize:13,color:Cesium.Color.fromCssColorString('#f2c66d'),outlineColor:Cesium.Color.fromCssColorString('#102331'),outlineWidth:3},label:{text:p.name,font:'bold 12px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:4,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-20),scaleByDistance:new Cesium.NearFarScalar(1200,1,30000,.35),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,35000)},properties:{placeName:p.name,type:p.type}}));
 const handler=new Cesium.ScreenSpaceEventHandler(fallback.scene.canvas);
 handler.setInputAction(movement=>{const hit=fallback.scene.pick(movement.position);const name=hit?.id?.properties?.placeName?.getValue?.();const p=places.find(item=>item.name===name);if(p){setSelected({...p,summary:placeInfo[p.name]||''});fallback.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,4200),duration:1.2});}},Cesium.ScreenSpaceEventType.LEFT_CLICK);
-if(ionToken){
+const googleKey=import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+if(googleKey){
+try{
+setBuildingStatus('Loading Google Photorealistic 3D Tiles for Chennai…');
+const photorealistic=await Cesium.Cesium3DTileset.fromUrl('https://tile.googleapis.com/v1/3dtiles/root.json?key='+encodeURIComponent(googleKey),{showCreditsOnScreen:true});
+if(dead||fallback.isDestroyed())return;
+fallback.scene.primitives.add(photorealistic);
+setBuildingCount('PHOTO 3D');
+setBuildingStatus('Google Photorealistic 3D Tiles active · real-world 3D mesh coverage depends on Google availability for each area.');
+}catch(error){
+setBuildingStatus('Google 3D Tiles could not load. Check the Maps Tiles API key, billing and website restrictions.');
+if(ionToken){try{const buildings=await Cesium.createOsmBuildingsAsync();if(dead||fallback.isDestroyed())return;fallback.scene.primitives.add(buildings);setBuildingCount('GLOBAL 3D');setBuildingStatus('Google 3D unavailable; using Cesium OSM 3D buildings instead.');}catch{}}
+}
+}else if(ionToken){
 try{const buildings=await Cesium.createOsmBuildingsAsync();if(dead||fallback.isDestroyed())return;fallback.scene.primitives.add(buildings);setBuildingCount('GLOBAL 3D');setBuildingStatus('Cesium OSM Buildings · mapped 3D building tiles loaded; coverage and building detail vary by area.');}
 catch{setBuildingStatus('3D fallback active; building tiles could not load. Check the Cesium ion token.');}
-}else setBuildingStatus('3D fallback active with mapped place markers. Add a Cesium ion token for global 3D building tiles.');
+}else setBuildingStatus('3D fallback active with mapped place markers. Add Google Photorealistic 3D Tiles or a Cesium ion token for building geometry.');
 setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback active · Cesium building tiles');
 };
 if(!isSupported()){
