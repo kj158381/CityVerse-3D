@@ -48,7 +48,7 @@ function addChennaiAnimatedWater(viewer){
  const offshore=[[80.355,12.775],[80.405,12.81],[80.444,12.87],[80.463,12.95],[80.466,13.04],[80.455,13.13],[80.431,13.205],[80.393,13.255]];
  const positions=[...coast,...offshore].map(([lon,lat])=>Cesium.Cartesian3.fromDegrees(lon,lat,2.2));
  const hierarchy=new Cesium.PolygonHierarchy(positions);
- const waterMaterial=Cesium.Material.fromType(Cesium.Material.WaterType,{
+ const waterMaterial=Cesium.Material.fromType('Water',{
   baseWaterColor:new Cesium.Color(.005,.075,.15,.96),
   blendColor:new Cesium.Color(.015,.42,.48,.92),
   normalMap:Cesium.buildModuleUrl('Assets/Textures/waterNormals.jpg'),
@@ -171,7 +171,7 @@ export default function App(){
   viewerRef.current=viewer;
   viewer.scene.globe.enableLighting=true;
   viewer.scene.globe.showWaterEffect=true;
-  animatedWater=addChennaiAnimatedWater(viewer);
+  try{animatedWater=addChennaiAnimatedWater(viewer);}catch(error){console.warn('Animated ocean layer disabled; keeping Cesium globe available',error);animatedWater=null;}
   viewer.scene.shadowMap.enabled=true;
   viewer.scene.globe.shadows=Cesium.ShadowMode.ENABLED;
   viewer.scene.globe.terrainShadows=Cesium.ShadowMode.ENABLED;
