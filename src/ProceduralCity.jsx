@@ -49,7 +49,7 @@ function createCity(scene){
     if(windowCount>=windows.instanceMatrix.count)break;
     const wx=x-w/2+(col+.5)*w/cols,wy=floor*3.25;
     dummy.position.set(wx,wy,z+d/2+.09);dummy.scale.set(Math.min(1.15,w/cols*.62),1.25,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();windows.setMatrixAt(windowCount++,dummy.matrix);
-    if(type===0||type===1||type===5){dummy.position.set(wx,wy-.82,z+d/2+.32);dummy.scale.set(w/cols*.86,.18,.62);dummy.updateMatrix();balconies.setMatrixAt(balconyCount++,dummy.matrix)}
+    if((type===0||type===1||type===5)&&balconyCount<balconies.instanceMatrix.count){dummy.position.set(wx,wy-.82,z+d/2+.32);dummy.scale.set(w/cols*.86,.18,.62);dummy.updateMatrix();balconies.setMatrixAt(balconyCount++,dummy.matrix)}
    }
    for(let floor=1;floor<rows;floor++)for(let col=0;col<sideCols;col++){
     if(windowCount>=windows.instanceMatrix.count)break;
