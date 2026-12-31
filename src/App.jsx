@@ -118,20 +118,26 @@ collision:true,
 credit:{position:'bottom-right',inset:{y:68}}
 });
 mapplsView.current=view;
-places.forEach(p=>view.addMarker({position:[p.lon,p.lat],label:p.name,kind:'pin'}));
+view.setLabelLevel('normal');
+view.setLayerVisible('buildings',true);
+view.setLayerVisible('roads',true);
+view.setLayerVisible('water',true);
+places.forEach((p,index)=>view.addMarker({id:'city-place-'+index,position:[p.lon,p.lat],title:p.name,glyph:String((index%9)+1),color:'#f3c86b',glyphColor:'#102331',kind:'pin'}));
 view.setControlMode('orbit');
 view.on('load',()=>{
 if(dead)return;
 setMapplsActive(true);
 setPhoto(true);
+try{view.setLabelLevel('normal');view.setLayerVisible('buildings',true);view.setLayerVisible('roads',true);view.setLayerVisible('water',true);}catch{}
 setReady(true);
 setWorldStatus('Mappls World 3D scene connected');
-setBuildingStatus('Mappls World · 3D city scene');
+setBuildingStatus('Mappls World · streaming 3D city scene · building detail varies by neighbourhood coverage.');
 setBuildingCount('3D SCENE');
 });
 view.on('status',status=>{
 if(dead)return;
-setBuildingStatus('Terrain: '+status.terrain+' · imagery: '+status.imagery+' · city scene: '+status.scene);
+const detail=status.sceneDetail||'loading detail';
+setBuildingStatus('3D scene: '+detail+' · terrain: '+status.terrain+' · imagery: '+status.imagery);
 if(status.scene==='live')setPhoto(true);
 });
 view.on('error',event=>{
@@ -139,17 +145,16 @@ if(!dead)setWorldStatus('Mappls World layer error: '+(event?.message||'Check API
 });
 view.on('click',async({pick})=>{
 if(!pick){setSelected(null);return;}
-const initial={name:pick.name||('Selected '+pick.kind),type:pick.kind,height:''};
+const pickedName=pick.title||pick.name||'';
+const known=places.find(p=>p.name===pickedName);
+if(known){fly(known);return;}
+const initial={name:pickedName||('Selected '+pick.kind),type:pick.kind||'Mapped feature',height:'',summary:'Explore this feature in the 3D Chennai scene.'};
 setSelected(initial);
 if(!pick.mid)return;
 try{
-const feature=await client.http.get('/features/'+pick.mid,{near:pick.coordinate.lat+','+pick.coordinate.lng});
+const feature=await client.http.get('/features/'+pick.mid,{near:pick.coordinate?.lat+','+pick.coordinate?.lng});
 const properties=feature?.properties||{};
-setSelected({
-name:properties.name||properties['addr:housename']||pick.name||('Mapped '+pick.kind),
-type:properties.amenity||properties.building||pick.kind,
-height:properties.height?String(properties.height)+' m':''
-});
+setSelected(prev=>({...prev,name:properties.name||properties['addr:housename']||pickedName||'Mapped feature',type:properties.amenity||properties.building||pick.kind||'Mapped feature',height:properties.height?String(properties.height)+' m':''}));
 }catch{}
 });
 setWorldStatus('Connecting to Mappls World 3D Chennai…');
@@ -257,8 +262,25 @@ setReady(true);return()=>{clearInterval(traffic);clearTimeout(buildingTimer);bui
 },[]);
 useEffect(()=>{const v=viewer.current;if(!v)return;v.entities.values.forEach(e=>{if(e.properties?.placeName)e.show=layers.places;if(e.polyline)e.show=layers.traffic;if(e.point&&!e.properties?.placeName)e.show=layers.traffic})},[layers]);
 useEffect(()=>{const el=rain.current;if(!el)return;const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(55,1,.1,100);camera.position.z=5;let renderer;try{renderer=new THREE.WebGLRenderer({canvas:el,alpha:true,antialias:false})}catch{return}renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));const count=weather&&weather.precipitation>0?500:0,pos=new Float32Array(Math.max(count,1)*3);for(let i=0;i<count;i++){pos[i*3]=(Math.random()-.5)*12;pos[i*3+1]=Math.random()*8-4}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({color:0xa9d9ff,size:.025,transparent:true,opacity:.7}));scene.add(points);const resize=()=>{renderer.setSize(el.clientWidth,el.clientHeight,false);camera.aspect=el.clientWidth/Math.max(el.clientHeight,1);camera.updateProjectionMatrix()};resize();addEventListener('resize',resize);let raf;const draw=()=>{for(let i=0;i<count;i++){pos[i*3+1]-=.075;if(pos[i*3+1]<-4)pos[i*3+1]=4}geo.attributes.position.needsUpdate=true;renderer.render(scene,camera);raf=requestAnimationFrame(draw)};if(count)draw();else renderer.render(scene,camera);return()=>{cancelAnimationFrame(raf);removeEventListener('resize',resize);geo.dispose();points.material.dispose();renderer.dispose()}},[weather]);
+const loadPlaceDetails=async p=>{
+const client=mapplsClient.current;
+if(!client)return;
+setSelected(prev=>prev?.name===p.name?{...prev,reviewsLoading:true}:prev);
+try{
+const result=await client.search.text({q:p.name,near:{lat:p.lat,lng:p.lon},limit:5});
+const items=result?.items||[];
+const exact=items.find(item=>(item.name||'').trim().toLowerCase()==p.name.trim().toLowerCase());
+const match=exact||items[0];
+if(!match?.id)throw new Error('No place record returned');
+const [detail,reviews]=await Promise.all([client.places.get(match.id),client.places.reviews(match.id,{limit:4})]);
+setSelected(prev=>prev?.name===p.name?{...prev,mapplsId:match.id,address:detail?.address?.formatted||'',summary:detail?.summary||placeInfo[p.name]||'Explore this Chennai landmark.',rating:reviews?.rating||detail?.rating||match.rating||null,reviews:reviews?.items||[],reviewsLoading:false}:prev);
+}catch{
+setSelected(prev=>prev?.name===p.name?{...prev,summary:placeInfo[p.name]||'Explore this Chennai landmark.',reviews:[],reviewsLoading:false,reviewsUnavailable:true}:prev);
+}
+};
 const fly=p=>{
-setSelected(p);
+setSelected({...p,summary:placeInfo[p.name]||'Explore this Chennai landmark.',reviewsLoading:!!mapplsClient.current});
+if(mapplsClient.current)loadPlaceDetails(p);
 if(mapplsView.current){
 mapplsView.current.flyTo({lookAt:{lng:p.lon,lat:p.lat},distanceM:3600,heading:0,pitch:-42},{durationMs:1700});
 return;
@@ -267,5 +289,5 @@ viewer.current?.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.
 };
 const zoomMap=direction=>{if(mapplsView.current){const camera=mapplsView.current.getCamera();const target=mapplsView.current.getLookAt()||{lng:C.lon,lat:C.lat};const distance=Math.max(180,Math.min(120000,camera.position?.altitudeM||5000));mapplsView.current.setCamera({lookAt:{lng:target.lng,lat:target.lat},distanceM:distance*(direction>0?0.65:1.55),heading:camera.heading||0,pitch:camera.pitch||-45},{animate:true,durationMs:450});}else if(viewer.current){direction>0?viewer.current.camera.zoomIn(1800):viewer.current.camera.zoomOut(1800);}};
 const time=now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
-return <main className="shell"><header className="topbar"><div className="brand"><div className="mark">C</div><div><b>CITYVERSE<span>3D</span></b><small>LIVING CITY INTELLIGENCE</small></div></div><div className="location"><i/> CHENNAI · TAMIL NADU <span>/ EARTH VIEW</span></div><div className="right"><label>● {mapplsActive?'WORLD ENGINE ONLINE':'CITY ENGINE ONLINE'}</label><time>{time}</time></div></header><div className="workspace"><aside className="sidebar"><div className="eyebrow">CITY OVERVIEW</div><h1>Chennai,<br/><em>in motion.</em></h1><p className="intro">A spatial window into the city. Explore its districts, coastline and connected places in an interactive 3D environment.</p><div className="date">{now.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})} · IST</div><hr/><div className="section">ATMOSPHERE <span>LIVE FEED</span></div><div className="weather"><div className="weather-top"><strong>{weather?glyph(weather.weather_code):'◌'} &nbsp;{weather?Math.round(weather.temperature_2m)+'°':'--°'}</strong><small>Chennai · current conditions</small></div><div className="stats"><div><small>HUMIDITY</small><b>{weather?weather.relative_humidity_2m+'%':'--'}</b></div><div><small>WIND</small><b>{weather?weather.wind_speed_10m+' km/h':'--'}</b></div><div><small>RAIN</small><b>{weather?weather.precipitation+' mm':'--'}</b></div></div><footer>{feed}</footer></div><div className="section layer-title">MAP LAYERS <span>CONTROL</span></div>{[['places','Places & landmarks','Known city locations'],['traffic','Moving traffic','Visual simulation · not live'],['weather','Weather effects','Rain visualisation when raining']].map(([k,n,d])=><div className="layer" key={k}><div><b>{n}</b><small>{d}</small></div><button className={layers[k]?'switch active':'switch'} onClick={()=>setLayers(x=>({...x,[k]:!x[k]}))}><i/></button></div>)}<hr/><div className="section">3D CITY DATA <span>{buildingCount} LOADED</span></div><div className="building-note">{mapplsActive?worldStatus:buildingStatus}</div><div className="section">EXPLORE CHENNAI <span>{places.length} LOCATIONS</span></div><p className="review-hint">Select a landmark to see its overview and open genuine visitor reviews, photos and directions.</p><input className="place-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search Chennai locations…"/><div className="places">{places.filter(p=>p.name.toLowerCase().includes(search.toLowerCase())||p.type.toLowerCase().includes(search.toLowerCase())).map((p,i)=><button key={p.name} className={selected?.name===p.name?'chosen':''} onClick={()=>fly(p)}><small>{String(i+1).padStart(2,'0')}</small><span><b>{p.name}</b><em>{p.type}</em></span>↗</button>)}</div><div className="foot">REAL MAP DATA · LIVE WEATHER · PLACE DISCOVERY<br/>BUILT FOR A MORE CONNECTED WORLD<br/>v0.1.0 · CHENNAI PILOT</div></aside><section className="mapstage"><div id="cityverse-world" ref={map} className="cesiummap"/><canvas ref={rain} className="rain" style={{display:layers.weather?'block':'none'}}/><div className="maptop"><span>◉ &nbsp;3D CITY VIEW</span><span>{mapplsActive?'MAPPLS WORLD · IMMERSIVE 3D':photo?'CESIUM 3D BUILDINGS':'OPEN-DATA 3D PREVIEW'}</span></div><div className="controls"><button onClick={()=>mapplsView.current?mapplsView.current.setCamera({lookAt:{lng:C.lon,lat:C.lat},distanceM:22000,heading:0,pitch:-50},{animate:true,durationMs:1500}):viewer.current?.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(C.lon,C.lat,26000),duration:1.5})}>⌖ RESET VIEW</button>{!mapplsActive&&<><button onClick={()=>zoomMap(1)}>＋</button><button onClick={()=>zoomMap(-1)}>－</button></>}</div>{!ready&&<div className="loading">INITIALISING CITY ENGINE</div>}{selected&&<div className="selected"><button onClick={()=>setSelected(null)}>×</button><small>SELECTED LOCATION</small><b>{selected.name}</b><span>{selected.type} · Chennai, Tamil Nadu</span><p>{placeInfo[selected.name]||'Explore this Chennai location in the interactive 3D city view.'}</p><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selected.name+' Chennai India')}`} target="_blank" rel="noreferrer">Reviews, photos & directions on Google Maps ↗</a>{selected.height&&<span>Mapped height: {selected.height}</span>}</div>}<div className="legend">● CITY PLACES &nbsp;&nbsp; ━ ROUTE DEMO</div><div className="coords">13.0827° N &nbsp; 80.2707° E &nbsp; | &nbsp; 5 KM</div><div className="disclaimer" style={{display:mapplsActive?'none':'block'}}>© OpenStreetMap contributors · Building footprints come from OpenStreetMap; untagged heights are estimated. Moving traffic is simulated, not live. {worldStatus}</div></section></div></main>
+return <main className="shell"><header className="topbar"><div className="brand"><div className="mark">C</div><div><b>CITYVERSE<span>3D</span></b><small>LIVING CITY INTELLIGENCE</small></div></div><div className="location"><i/> CHENNAI · TAMIL NADU <span>/ EARTH VIEW</span></div><div className="right"><label>● {mapplsActive?'WORLD ENGINE ONLINE':'CITY ENGINE ONLINE'}</label><time>{time}</time></div></header><div className="workspace"><aside className="sidebar"><div className="eyebrow">CITY OVERVIEW</div><h1>Chennai,<br/><em>in motion.</em></h1><p className="intro">A spatial window into the city. Explore its districts, coastline and connected places in an interactive 3D environment.</p><div className="date">{now.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})} · IST</div><hr/><div className="section">ATMOSPHERE <span>LIVE FEED</span></div><div className="weather"><div className="weather-top"><strong>{weather?glyph(weather.weather_code):'◌'} &nbsp;{weather?Math.round(weather.temperature_2m)+'°':'--°'}</strong><small>Chennai · current conditions</small></div><div className="stats"><div><small>HUMIDITY</small><b>{weather?weather.relative_humidity_2m+'%':'--'}</b></div><div><small>WIND</small><b>{weather?weather.wind_speed_10m+' km/h':'--'}</b></div><div><small>RAIN</small><b>{weather?weather.precipitation+' mm':'--'}</b></div></div><footer>{feed}</footer></div><div className="section layer-title">MAP LAYERS <span>CONTROL</span></div>{[['places','Places & landmarks','Known city locations'],['traffic','Moving traffic','Visual simulation · not live'],['weather','Weather effects','Rain visualisation when raining']].map(([k,n,d])=><div className="layer" key={k}><div><b>{n}</b><small>{d}</small></div><button className={layers[k]?'switch active':'switch'} onClick={()=>setLayers(x=>({...x,[k]:!x[k]}))}><i/></button></div>)}<hr/><div className="section">3D CITY DATA <span>{buildingCount} LOADED</span></div><div className="building-note">{mapplsActive?worldStatus:buildingStatus}</div><div className="section">EXPLORE CHENNAI <span>{places.length} LOCATIONS</span></div><p className="review-hint">Select a landmark to see its overview and open genuine visitor reviews, photos and directions.</p><input className="place-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search Chennai locations…"/><div className="places">{places.filter(p=>p.name.toLowerCase().includes(search.toLowerCase())||p.type.toLowerCase().includes(search.toLowerCase())).map((p,i)=><button key={p.name} className={selected?.name===p.name?'chosen':''} onClick={()=>fly(p)}><small>{String(i+1).padStart(2,'0')}</small><span><b>{p.name}</b><em>{p.type}</em></span>↗</button>)}</div><div className="foot">REAL MAP DATA · LIVE WEATHER · PLACE DISCOVERY<br/>BUILT FOR A MORE CONNECTED WORLD<br/>v0.1.0 · CHENNAI PILOT</div></aside><section className="mapstage"><div id="cityverse-world" ref={map} className="cesiummap"/><canvas ref={rain} className="rain" style={{display:layers.weather?'block':'none'}}/><div className="maptop"><span>◉ &nbsp;3D CITY VIEW</span><span>{mapplsActive?'MAPPLS WORLD · IMMERSIVE 3D':photo?'CESIUM 3D BUILDINGS':'OPEN-DATA 3D PREVIEW'}</span></div><div className="controls"><button onClick={()=>mapplsView.current?mapplsView.current.setCamera({lookAt:{lng:C.lon,lat:C.lat},distanceM:22000,heading:0,pitch:-50},{animate:true,durationMs:1500}):viewer.current?.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(C.lon,C.lat,26000),duration:1.5})}>⌖ CHENNAI</button><button aria-label="Zoom in" onClick={()=>zoomMap(1)}>＋</button><button aria-label="Zoom out" onClick={()=>zoomMap(-1)}>－</button><button aria-label="Rotate view" onClick={()=>{if(mapplsView.current){const c=mapplsView.current.getCamera();const t=mapplsView.current.getLookAt()||{lng:C.lon,lat:C.lat};mapplsView.current.setCamera({lookAt:{lng:t.lng,lat:t.lat},distanceM:c.position?.altitudeM||5000,heading:(c.heading||0)+35,pitch:c.pitch||-48},{animate:true,durationMs:500});}else if(viewer.current)viewer.current.camera.rotateRight(.25);}}>↻</button></div>{!ready&&<div className="loading">INITIALISING CITY ENGINE</div>}{selected&&<div className="selected"><button onClick={()=>setSelected(null)}>×</button><small>CHENNAI PLACE PROFILE</small><b>{selected.name}</b><span>{selected.type} · Chennai, Tamil Nadu</span>{selected.address&&<span>{selected.address}</span>}<p>{selected.summary||placeInfo[selected.name]||'Explore this Chennai location in the interactive 3D city view.'}</p>{selected.rating&&<div className="place-rating"><strong>★ {Number(selected.rating.value||0).toFixed(1)} / 5</strong><span>{selected.rating.count||0} ratings · {selected.rating.source||'Mappls'}</span></div>}{selected.reviewsLoading&&<span>Loading visitor reviews…</span>}{selected.reviews?.length>0&&<div className="review-list">{selected.reviews.map(review=><article key={review.id}><strong>★ {review.rating}/5 · {review.user?.name||'Visitor'}</strong><p>{review.text}</p></article>)}</div>}{!selected.reviewsLoading&&!selected.reviews?.length&&<span>{selected.reviewsUnavailable?'Mappls reviews are not available for this place yet.':'No Mappls reviews have been published for this place yet.'}</span>}<a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selected.name+' Chennai India')}`} target="_blank" rel="noreferrer">More reviews, photos & directions ↗</a>{selected.height&&<span>Mapped height: {selected.height}</span>}</div>}<div className="legend">● CITY PLACES &nbsp;&nbsp; ━ ROUTE DEMO</div><div className="coords">13.0827° N &nbsp; 80.2707° E &nbsp; | &nbsp; 5 KM</div><div className="disclaimer" style={{display:mapplsActive?'none':'block'}}>© OpenStreetMap contributors · Building footprints come from OpenStreetMap; untagged heights are estimated. Moving traffic is simulated, not live. {worldStatus}</div></section></div></main>
 }
