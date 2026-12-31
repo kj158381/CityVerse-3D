@@ -54,6 +54,8 @@ Fallback height is not a measured height. Use each feature's `height_source` to 
 
 ## 3D publishing workflow
 
+The React app now includes `src/cma/CmaBuildingTiles.js`. When `public/data/cma/manifest.json` exists, it selects nearby building tiles as the Cesium camera moves, loads the corresponding GeoJSON, and extrudes building footprints using `height_m`. This keeps the browser from requesting the entire metropolitan area at once. Roads, railways, land use, natural features and POIs are exported for subsequent scene layers.
+
 1. Run extraction and inspect `manifest.json`.
 2. Audit boundary area, tile count, feature totals, invalid geometries, duplicate OSM IDs and height-source distribution.
 3. Generate local building meshes / a 3D Tiles tileset from footprints and heights, preserving OSM provenance in tile metadata.
