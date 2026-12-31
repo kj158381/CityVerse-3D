@@ -65,3 +65,22 @@ body{background:#06101b}
  .legend{bottom:calc(36% + 10px);left:9px}
  .coords{bottom:calc(36% + 10px);right:9px}
 }
+
+
+/* Clear landmark pins and readable place profiles */
+.controls{flex-wrap:wrap;justify-content:flex-end;max-width:min(430px,70%)}
+.controls button{min-width:38px;min-height:36px;font-weight:700}
+.selected{max-height:calc(100% - 112px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#416878 transparent}
+.place-rating{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:#102d39;border:1px solid #315c68;border-radius:9px;padding:9px}
+.place-rating strong{font:700 13px Manrope;color:#f7d47e}
+.place-rating span{font:8px 'DM Mono',monospace;color:#9ab2bd}
+.review-list{display:flex;flex-direction:column;gap:7px}
+.review-list article{padding:9px;background:#102432;border:1px solid #294653;border-radius:9px}
+.review-list article strong{font:600 9px 'DM Sans',sans-serif;color:#f2d17d}
+.review-list article p{font-size:9px;line-height:1.55;color:#c1d0d7;margin:6px 0 0}
+.selected>span{overflow-wrap:anywhere}
+@media(max-width:580px){
+ .controls{max-width:calc(100% - 18px);gap:5px}
+ .controls button{min-width:32px;min-height:32px;padding:6px}
+ .selected{max-height:calc(100% - 45% - 62px);width:min(300px,calc(100% - 18px))}
+}
