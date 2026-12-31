@@ -35,6 +35,7 @@ python scripts/cma/prepare_cma.py --pbf data/source/india-latest.osm.pbf --bound
 
 - `buildings/` — building footprints with `height_m` and transparent `height_source`.
 - `roads/` — road network geometries.
+- `railways/` — mapped rail, metro, light-rail and tram alignments.
 - `landuse/` — mapped land-use polygons.
 - `natural/` — mapped natural and water features.
 - `pois/` — mapped points of interest.
