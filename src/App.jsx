@@ -4,7 +4,7 @@ import * as Cesium from 'cesium';
 const CHENNAI={lon:80.2707,lat:13.0827};
 const PRESETS=[
  {id:'global',label:'Global',lon:0,lat:18,height:22000000},
- {id:'chennai',label:'Chennai',lon:80.2707,lat:13.0827,height:10500},
+ {id:'chennai',label:'Chennai',lon:80.2707,lat:13.0827,height:4200},
  {id:'street',label:'Street View',lon:80.2707,lat:13.0827,height:180},
  {id:'marina',label:'Marina + Bay',lon:80.2824,lat:13.0500,height:8500},
  {id:'port',label:'Chennai Port',lon:80.3000,lat:13.1050,height:7500},
@@ -143,7 +143,31 @@ export default function App(){
   const tick=()=>{if(disposed)return;const date=Cesium.JulianDate.toDate(viewer.clock.currentTime);setClockLabel(date.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'}));setUtcLabel(date.toISOString().slice(11,19));const elevation=getSolarElevation(date);const nightFactor=Cesium.Math.clamp((6-elevation)/18,0,1);viewer.scene.skyAtmosphere.hueShift=Cesium.Math.lerp(0,-.12,nightFactor);viewer.scene.skyAtmosphere.saturationShift=Cesium.Math.lerp(0,.18,nightFactor);viewer.scene.skyAtmosphere.brightnessShift=Cesium.Math.lerp(0,-.35,nightFactor);if(googleTileset?.customShader){try{googleTileset.customShader.setUniform('u_night',nightFactor);}catch{}}const cameraPosition=viewer.camera.positionWC;if(cameraPosition){const cameraCartographic=Cesium.Cartographic.fromCartesian(cameraPosition);if(cameraCartographic&&Number.isFinite(cameraCartographic.height))setHeight(Math.round(cameraCartographic.height));}raf=requestAnimationFrame(tick)};
   tick();
   const preset=PRESETS[1];viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(preset.lon,preset.lat,preset.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(-58),roll:0},duration:0});
-  const addSimulation=()=>{};
+  const addSimulation=()=>{
+   // Explicitly simulated traffic follows the Chennai arterial corridors already defined above.
+   // Each entity is animated on the Cesium globe; no external traffic feed is implied.
+   const trafficRoutes=CHENNAI_ROADS.filter(route=>Array.isArray(route)&&route.length>=2);
+   let carCount=0,busCount=0,autoCount=0;
+   for(let i=0;i<30;i++){
+    const route=trafficRoutes[i%trafficRoutes.length];
+    const kind=i%9===0?'bus':i%4===0?'vehicle':'vehicle';
+    const speed=kind==='bus'?24:kind==='vehicle'?32+((i*7)%34):28;
+    const entity=movingEntity(viewer,{kind,name:kind==='bus'?'Chennai MTC bus '+(busCount+1):'Chennai road vehicle '+(carCount+1),route,height:4,speed,color:kind==='bus'?COLORS.bus:COLORS.car,phase:i*.071,icon:kind==='bus'?'▰':'●',source:'SIMULATED'});
+    entitiesRef.current.push(entity);
+    visualPartsRef.current.push(...addVehicleVisual(viewer,entity,kind));
+    if(kind==='bus')busCount++;else carCount++;
+   }
+   // Three auto-rickshaws use the same geographic route animation with a distinct marker.
+   for(let i=0;i<3;i++){
+    const route=trafficRoutes[(i+1)%trafficRoutes.length];
+    const entity=movingEntity(viewer,{kind:'vehicle',name:'Simulated Chennai auto-rickshaw '+(i+1),route,height:3,speed:22+i*3,color:'#e5c94f',phase:.19+i*.23,icon:'▰',source:'SIMULATED'});
+    entitiesRef.current.push(entity);
+    visualPartsRef.current.push(...addVehicleVisual(viewer,entity,'vehicle'));
+    autoCount++;
+   }
+   setCounts({planes:0,ships:0,ground:carCount+busCount+autoCount});
+   setFeed('Simulated Chennai road traffic · not a live public feed');
+  };
   const initialize=()=>{
    if(token)Cesium.Ion.defaultAccessToken=token;
    // Start the moving world immediately; remote terrain/building services must never block the map UI.
