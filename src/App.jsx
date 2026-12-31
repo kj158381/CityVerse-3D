@@ -96,9 +96,32 @@ import('@mapplsworld/immersive'),
 import('@mapplsworld/sdk')
 ]);
 if(dead)return;
+let fallbackStarted=false;
+const startCesiumFallback=async()=>{
+if(dead||fallbackStarted||!map.current)return;
+fallbackStarted=true;
+try{view?.destroy();}catch{}
+view=null;mapplsView.current=null;mapplsClient.current=null;
+map.current.innerHTML='';
+const ionToken=import.meta.env.VITE_CESIUM_ION_TOKEN;
+if(ionToken)Cesium.Ion.defaultAccessToken=ionToken;
+const fallback=new Cesium.Viewer(map.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:true,baseLayer:false});
+viewer.current=fallback;
+fallback.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',credit:'© OpenStreetMap contributors',maximumLevel:19}));
+fallback.scene.globe.enableLighting=true;fallback.scene.skyAtmosphere.show=true;
+fallback.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(C.lon,C.lat,10500),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0},duration:1.6});
+places.forEach((p,index)=>fallback.entities.add({position:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,35),point:{pixelSize:13,color:Cesium.Color.fromCssColorString('#f2c66d'),outlineColor:Cesium.Color.fromCssColorString('#102331'),outlineWidth:3},label:{text:p.name,font:'bold 12px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:4,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-20),scaleByDistance:new Cesium.NearFarScalar(1200,1,30000,.35),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,35000)},properties:{placeName:p.name,type:p.type}}));
+const handler=new Cesium.ScreenSpaceEventHandler(fallback.scene.canvas);
+handler.setInputAction(movement=>{const hit=fallback.scene.pick(movement.position);const name=hit?.id?.properties?.placeName?.getValue?.();const p=places.find(item=>item.name===name);if(p){setSelected({...p,summary:placeInfo[p.name]||''});fallback.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,4200),duration:1.2});}},Cesium.ScreenSpaceEventType.LEFT_CLICK);
+if(ionToken){
+try{const buildings=await Cesium.createOsmBuildingsAsync();if(dead||fallback.isDestroyed())return;fallback.scene.primitives.add(buildings);setBuildingCount('GLOBAL 3D');setBuildingStatus('Cesium OSM Buildings · mapped 3D building tiles loaded; coverage and building detail vary by area.');}
+catch{setBuildingStatus('3D fallback active; building tiles could not load. Check the Cesium ion token.');}
+}else setBuildingStatus('3D fallback active with mapped place markers. Add a Cesium ion token for global 3D building tiles.');
+setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback active · Cesium building tiles');setReady(true);
+};
 if(!isSupported()){
-setWorldStatus('This browser does not support WebGL 2. Use a WebGL 2-enabled browser or device.');
-setReady(true);
+setWorldStatus('Mappls 3D is not supported on this device; loading the Cesium 3D fallback.');
+await startCesiumFallback();
 return;
 }
 const client=new MapplsClient({apiKey,baseUrl:'https://api.mappls.world'});
@@ -135,15 +158,19 @@ setWorldStatus('Mappls World 3D scene connected');
 setBuildingStatus('Mappls World · streaming 3D city scene · building detail varies by neighbourhood coverage.');
 setBuildingCount('3D SCENE');
 });
+let fallbackTimer=null;
 view.on('status',status=>{
 if(dead)return;
 const detail=status.sceneDetail||'loading detail';
 setBuildingStatus('3D buildings: '+detail+' · terrain: '+status.terrain+' · imagery: '+status.imagery);
-if(status.scene==='unavailable')setWorldStatus('3D building dataset unavailable at this view; switching to mapped 3D building fallback where available.');
+if(status.scene==='unavailable'){
+setWorldStatus('No Mappls 3D scene tiles for this area. Switching to mapped 3D building tiles…');
+if(!fallbackTimer)fallbackTimer=setTimeout(()=>startCesiumFallback(),1800);
+}
 if(status.scene==='live')setPhoto(true);
 });
 view.on('error',event=>{
-if(!dead)setWorldStatus('Mappls World layer error: '+(event?.message||'Check API key and allowed website origin.'));
+if(!dead){setWorldStatus('Mappls World error: '+(event?.message||'Loading the 3D fallback…'));if(!fallbackTimer)fallbackTimer=setTimeout(()=>startCesiumFallback(),1200);}
 });
 view.on('click',async({pick})=>{
 if(!pick){setSelected(null);return;}
@@ -163,8 +190,8 @@ setSelected(prev=>({...prev,name:properties.name||properties['addr:housename']||
 setWorldStatus('Connecting to Mappls World 3D Chennai…');
 }catch(error){
 if(!dead){
-setWorldStatus('Mappls World could not initialise: '+(error?.message||'Check the publishable key and allowed origin.'));
-setReady(true);
+setWorldStatus('Mappls 3D could not initialise: '+(error?.message||'Starting the Cesium building fallback…'));
+await startCesiumFallback();
 }
 }
 };
