@@ -105,3 +105,39 @@ body{background:#06101b}
  .selected{top:96px;max-height:calc(100% - 48% - 110px)}
  .legend,.coords{bottom:calc(43% + 9px)}
 }
+
+/* 2026 customer-facing visual system */
+:root{font-synthesis:none;text-rendering:optimizeLegibility}
+.topbar{height:74px;padding-inline:30px;background:rgba(4,13,24,.97);border-bottom:1px solid #1d3544}
+.mark{width:40px;height:40px;border:1px solid #55ddc9;color:#71f0dc;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#123d49,#0b1c2a);box-shadow:0 0 28px #49d8c21f}
+.brand b{font-size:17px;letter-spacing:2.8px}
+.brand small{font-size:8px;letter-spacing:1.5px}
+.right label{border-radius:20px;padding:8px 11px;background:#0c2730;color:#8ce5d5;border-color:#285d5b}
+.sidebar{width:370px;padding:28px 25px 20px;background:linear-gradient(180deg,#0a1a29,#07131f)}
+.sidebar h1{font-size:40px;letter-spacing:-2.2px}
+.eyebrow{font-weight:700}
+.section{font-weight:700}
+.weather{border-radius:14px;padding:15px}
+.weather-top strong{font-size:30px}
+.layer{padding:11px 2px}
+.layer b{font-weight:700}
+.switch{transition:background .18s,border-color .18s}
+.switch i{transition:transform .18s}
+.place-search,.category-select{border-radius:10px;padding:11px 12px}
+.places button{border-radius:9px;transition:background .16s,transform .16s}
+.places button:hover{transform:translateX(2px)}
+.mapstage{isolation:isolate}
+.maptop span{border-radius:10px;font-weight:700;letter-spacing:1.1px}
+.maptop span:first-child{display:flex;align-items:center;gap:7px}
+.controls{max-width:min(610px,calc(100% - 36px));gap:7px}
+.controls button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:9px 12px;border-radius:10px;font-weight:700;letter-spacing:.7px;transition:transform .16s,border-color .16s,background .16s}
+.controls button:hover{transform:translateY(-1px);background:#102b3b}
+.legend,.coords{border-radius:9px}
+.selected{border-radius:16px}
+@media(max-width:800px){.sidebar{width:320px}.sidebar h1{font-size:34px}}
+@media(max-width:580px){
+.topbar{height:60px;padding:0 13px}.mark{width:34px;height:34px}.brand b{font-size:14px}
+.sidebar{width:100%;max-height:43%;padding:11px 13px 9px}
+.sidebar h1{font-size:24px}.controls{top:54px;left:8px;right:8px;gap:5px}
+.controls button{min-height:32px;padding:6px 8px;border-radius:8px}
+}
