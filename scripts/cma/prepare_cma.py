@@ -10,7 +10,7 @@ from shapely.geometry import box
 
 UTM = "EPSG:32644"
 WGS84 = "EPSG:4326"
-LAYERS = ("buildings", "roads", "landuse", "natural", "pois")
+LAYERS = ("buildings", "roads", "railways", "landuse", "natural", "pois")
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -41,6 +41,7 @@ def extract_layer(osm, name):
         methods = {
             "buildings": lambda: osm.get_buildings(),
             "roads": lambda: osm.get_network(network_type="all"),
+            "railways": lambda: osm.get_network(custom_filter={"railway": ["rail", "light_rail", "subway", "tram", "narrow_gauge"]}),
             "landuse": lambda: osm.get_landuse(),
             "natural": lambda: osm.get_natural(),
             "pois": lambda: osm.get_pois(),
