@@ -1,12 +1,11 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as Cesium from 'cesium';
-import ProceduralCity from './ProceduralCity.jsx';
 
 const CHENNAI={lon:80.2707,lat:13.0827};
 const PRESETS=[
  {id:'global',label:'Global',lon:0,lat:18,height:22000000},
  {id:'chennai',label:'Chennai',lon:80.2707,lat:13.0827,height:10500},
- {id:'street',label:'Chennai Street',lon:80.2707,lat:13.0827,height:1100},
+ {id:'street',label:'Street View',lon:80.2707,lat:13.0827,height:180},
  {id:'marina',label:'Marina + Bay',lon:80.2824,lat:13.0500,height:8500},
  {id:'port',label:'Chennai Port',lon:80.3000,lat:13.1050,height:7500},
  {id:'airport',label:'MAA Airport',lon:80.1693,lat:12.9941,height:8500},
@@ -123,7 +122,7 @@ export default function App(){
  const visibleEntities=useMemo(()=>entitiesRef.current,[]);
  useEffect(()=>{
   if(!mapRef.current)return;
-  let disposed=false,raf=0,clockTimer=0,liveTimer=0,overpassAbort=null,googleTileset=null;
+  let disposed=false,raf=0,clockTimer=0,liveTimer=0,overpassAbort=null,googleTileset=null,osmTimer=0,osmBuildings=[],osmRoads=[],trafficEntities=[];
   const viewer=new Cesium.Viewer(mapRef.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:true,requestRenderMode:false,maximumRenderTimeChange:Infinity,terrainProvider:undefined,baseLayer:false});
   viewerRef.current=viewer;
   viewer.scene.globe.enableLighting=true;
@@ -196,15 +195,83 @@ export default function App(){
 
   };
   initialize();
+
+  // Geographic Chennai detail: load actual OSM building footprints and road geometry
+  // into this same Cesium globe when the camera enters a close city view.
+  const clearCityDetail=()=>{
+   osmBuildings.forEach(e=>viewer.entities.remove(e));osmBuildings=[];
+   osmRoads.forEach(e=>viewer.entities.remove(e));osmRoads=[];
+   trafficEntities.forEach(e=>viewer.entities.remove(e));trafficEntities=[];
+  };
+  const loadCityDetail=async()=>{
+   if(disposed||viewer.isDestroyed())return;
+   const cart=Cesium.Cartographic.fromCartesian(viewer.camera.positionWC);
+   if(!cart||cart.height>22000||Math.abs(Cesium.Math.toDegrees(cart.latitude)-13.0827)>.45||Math.abs(Cesium.Math.toDegrees(cart.longitude)-80.2707)>.55){clearCityDetail();return;}
+   const lon=Cesium.Math.toDegrees(cart.longitude),lat=Cesium.Math.toDegrees(cart.latitude);
+   const span=Math.max(.012,Math.min(.045,cart.height/500000));
+   const bbox=[lat-span,lon-span,lat+span,lon+span].join(',');
+   const query='[out:json][timeout:20];(way["building"]('+bbox+');way["highway"~"primary|secondary|tertiary|residential|unclassified"]('+bbox+'););out geom;';
+   overpassAbort?.abort();overpassAbort=new AbortController();
+   try{
+    const response=await fetch('https://overpass.kumi.systems/api/interpreter?data='+encodeURIComponent(query),{signal:overpassAbort.signal});
+    if(!response.ok)throw new Error('OpenStreetMap detail service HTTP '+response.status);
+    const data=await response.json();if(disposed||viewer.isDestroyed())return;
+    clearCityDetail();
+    const roads=[];
+    for(const way of (data.elements||[])){
+     const pts=(way.geometry||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
+     if(pts.length<2)continue;
+     const tags=way.tags||{};
+     if(tags.building){
+      const positions=pts.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat));
+      const levels=Number(tags['building:levels'])||Number(tags.levels)||2;
+      const parsedHeight=parseFloat(tags.height);
+      const h=Number.isFinite(parsedHeight)?Math.max(3,Math.min(180,parsedHeight)):Math.max(6,Math.min(90,levels*3.2));
+      const color=tags.building==='commercial'||tags.building==='office'?'#8199a6':tags.building==='industrial'?'#9a927d':'#c2b7a3';
+      const entity=viewer.entities.add({name:tags.name||'Mapped building',polygon:{hierarchy:positions,extrudedHeight:h, height:0, material:Cesium.Color.fromCssColorString(color).withAlpha(.94),outline:true,outlineColor:Cesium.Color.fromCssColorString('#526875'),shadows:Cesium.ShadowMode.ENABLED},properties:{kind:'osm-building',source:'OpenStreetMap',levels,tags}});
+      osmBuildings.push(entity);
+     }else if(tags.highway){
+      roads.push({pts,tags});
+      const line=viewer.entities.add({name:tags.name||tags.highway,polyline:{positions:pts.map(p=>Cesium.Cartesian3.fromDegrees(p.lon,p.lat,2)),width:tags.highway==='primary'?5:tags.highway==='secondary'?3:1.6,material:Cesium.Color.fromCssColorString(tags.highway==='primary'?'#f2b66d':'#d0d9dc').withAlpha(.82),clampToGround:true},properties:{kind:'osm-road',source:'OpenStreetMap'}});
+      osmRoads.push(line);
+     }
+    }
+    // Animated demonstration traffic follows real mapped road alignments; it is not a live vehicle feed.
+    roads.filter(r=>['primary','secondary','tertiary'].includes(r.tags.highway)&&r.pts.length>3).slice(0,12).forEach((road,index)=>{
+     const path=road.pts;
+     for(let n=0;n<2;n++){
+      const route=path.filter((_,i)=>i%Math.max(1,Math.floor(path.length/18))===0);
+      if(route.length<2)continue;
+      const start=Cesium.JulianDate.addSeconds(viewer.clock.currentTime,-(n*95+index*17),new Cesium.JulianDate());
+      const property=new Cesium.SampledPositionProperty();
+      const samples=route.length-1;
+      for(let i=0;i<=samples*8;i++){
+       const t=i/(samples*8),seg=Math.min(samples-1,Math.floor(t*samples)),f=t*samples-seg,a=route[seg],b=route[seg+1];
+       property.addSample(Cesium.JulianDate.addSeconds(start,i/(samples*8)*220,new Cesium.JulianDate()),Cesium.Cartesian3.fromDegrees(a.lon+(b.lon-a.lon)*f,a.lat+(b.lat-a.lat)*f,2.5));
+      }
+      property.setInterpolationOptions({interpolationDegree:1,interpolationAlgorithm:Cesium.LinearApproximation});
+      const car=viewer.entities.add({name:n?'City bus (simulated)':'City car (simulated)',position:property,point:{pixelSize:n?8:6,color:Cesium.Color.fromCssColorString(n?'#ffad69':'#5de1d0'),outlineColor:Cesium.Color.BLACK,outlineWidth:1},properties:{kind:'simulated-traffic',source:'SIMULATED · follows OSM road geometry'}});
+      trafficEntities.push(car);
+     }
+    });
+    setFeed('Chennai mapped roads + simulated traffic · © OpenStreetMap');
+    setTerrainStatus('Geographic OSM building footprints and road geometry loaded for current Chennai view');
+   }catch(error){
+    if(error.name!=='AbortError'&&!disposed)setTerrainStatus('Chennai detail unavailable right now · '+error.message);
+   }
+  };
+  const scheduleCityDetail=()=>{clearTimeout(osmTimer);osmTimer=setTimeout(loadCityDetail,850);};
+  viewer.camera.moveEnd.addEventListener(scheduleCityDetail);
+  scheduleCityDetail();
   liveTimer=window.setInterval(()=>{if(disposed)return;const cameraPosition=viewer.camera.positionWC;const cameraCartographic=cameraPosition?Cesium.Cartographic.fromCartesian(cameraPosition):undefined;const altitude=cameraCartographic?.height??22000;entitiesRef.current.forEach(e=>{const kind=e.properties?.kind?.getValue(viewer.clock.currentTime);if(kind==='vehicle'||kind==='bus'||kind==='train')e.show=layersRef.current.ground&&altitude<35000;});},1500);
   clockTimer=window.setInterval(()=>{if(disposed)return;viewer.clock.shouldAnimate=clockRef.current;},500);
-  return()=>{disposed=true;cancelAnimationFrame(raf);clearInterval(liveTimer);clearInterval(clockTimer);overpassAbort?.abort();handler.destroy();if(!viewer.isDestroyed())viewer.destroy();viewerRef.current=null;entitiesRef.current=[];roadsRef.current=[];visualPartsRef.current=[];};
+  return()=>{disposed=true;cancelAnimationFrame(raf);clearInterval(liveTimer);clearInterval(clockTimer);clearTimeout(osmTimer);overpassAbort?.abort();clearCityDetail();handler.destroy();if(!viewer.isDestroyed())viewer.destroy();viewerRef.current=null;entitiesRef.current=[];roadsRef.current=[];visualPartsRef.current=[];};
  },[token]);
  const layersRef=useRef(layers),clockRef=useRef(liveClock),buildingsRef=useRef(null);
  useEffect(()=>{layersRef.current=layers;const v=viewerRef.current;if(!v)return;const altitude=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;entitiesRef.current.forEach(e=>{const k=e.properties?.kind?.getValue(v.clock.currentTime);if(k==='plane')e.show=layers.planes;else if(k==='ship')e.show=layers.ships;else if(k==='train'||k==='bus'||k==='vehicle')e.show=layers.ground&&altitude<35000;});roadsRef.current.forEach(e=>e.show=layers.roads);if(buildingsRef.current)buildingsRef.current.show=layers.buildings;v.scene.globe.showWaterEffect=layers.oceans;},[layers]);
  useEffect(()=>{clockRef.current=liveClock;const v=viewerRef.current;if(v)v.clock.shouldAnimate=liveClock;},[liveClock]);
  useEffect(()=>{const v=viewerRef.current;if(!v)return;const now=new Date();const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0)-330*60000+timeValue*3600000);v.clock.currentTime=Cesium.JulianDate.fromDate(d);v.clock.shouldAnimate=false;v.scene.globe.enableLighting=true;v.scene.requestRender();},[timeValue]);
- const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:p.height<3000?-22:-48),roll:0},duration:2.2});};
+ const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:p.height<350?-5:-48),roll:0},duration:2.2,complete:()=>{if(p.id==='street'){v.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);}}});};
  const followVehicle=()=>{const v=viewerRef.current;const entity=entitiesRef.current.find(e=>e.id===selected?.id);if(v&&entity){v.trackedEntity=entity;setFollow(true);}};
  const toggle=k=>setLayers(x=>({...x,[k]:!x[k]}));
  const [clockSyncNote,setClockSyncNote]=useState('');
@@ -212,10 +279,10 @@ export default function App(){
  const zoomBy=factor=>{const v=viewerRef.current;if(!v)return;v.camera.zoomIn(Math.max(80,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*(1-factor))));};
  const zoomOut=()=>{const v=viewerRef.current;if(!v)return;v.camera.zoomOut(Math.max(100,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*.45)));};
  const resetZoom=()=>{const v=viewerRef.current;if(!v)return;const p=PRESETS.find(x=>x.label.toUpperCase()===cameraName)||PRESETS[1];v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),duration:1.1});};
- const layerRows=[['oceans','Oceans','Terrain water masks & wave effect'],['buildings','3D buildings','Global mapped building tiles'],['planes','Aircraft','OpenSky snapshot + simulation'],['ships','Ships','Procedural shipping lanes'],['ground','Ground transport','Metro, rail, buses and traffic'],['roads','Road & rail geometry','OpenStreetMap network']];
+ const layerRows=[['oceans','Oceans','Globe water mask and terrain effect'],['buildings','3D buildings','Global mapped building tiles + local OSM footprints'],['planes','Aircraft','Aircraft layer'],['ships','Ships','Shipping layer'],['ground','Ground transport','Simulated traffic on mapped Chennai roads'],['roads','Road geometry','OpenStreetMap road alignments']];
  return <main className="world-app">
   <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
-  <section className="world-map"><div ref={mapRef} className="world-canvas" style={{display:cityMode?"none":"block"}}/>
+  <section className="world-map"><div ref={mapRef} className="world-canvas"/>
    {!cityMode&&<button className="city-mode-toggle" onClick={()=>setCityMode(true)}>OPEN 3D CHENNAI CITY →</button>}
    {cityMode&&<ProceduralCity onBack={()=>setCityMode(false)} timeOfDay={timeValue}/> }
    <div className="world-presets"><div className="hud-label">CAMERA DESTINATIONS</div><div className="preset-scroll">{PRESETS.map(p=><button key={p.id} onClick={()=>flyTo(p)} className={cameraName===p.label.toUpperCase()?'active':''}><Icon name={p.id==='global'?'globe':'pin'}/>{p.label}</button>)}</div></div>
