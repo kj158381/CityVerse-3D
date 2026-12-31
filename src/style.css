@@ -141,3 +141,7 @@ body{background:#06101b}
 .sidebar h1{font-size:24px}.controls{top:54px;left:8px;right:8px;gap:5px}
 .controls button{min-height:32px;padding:6px 8px;border-radius:8px}
 }
+
+/* Camera control availability */
+.controls button:disabled{opacity:.48;cursor:not-allowed;transform:none;filter:saturate(.55)}
+.controls button:disabled:hover{border-color:#426273;color:#c4d6df;background:rgba(5,18,29,.88)}
