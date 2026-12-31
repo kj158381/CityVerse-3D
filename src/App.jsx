@@ -163,7 +163,7 @@ view.on('status',status=>{
 if(dead)return;
 const detail=status.sceneDetail||'loading detail';
 setBuildingStatus('3D buildings: '+detail+' · terrain: '+status.terrain+' · imagery: '+status.imagery);
-if(status.scene==='unavailable'){
+if(status.scene==='unavailable'||status.sceneDetail==='none'){
 setWorldStatus('No Mappls 3D scene tiles for this area. Switching to mapped 3D building tiles…');
 if(!fallbackTimer)fallbackTimer=setTimeout(()=>startCesiumFallback(),1800);
 }
