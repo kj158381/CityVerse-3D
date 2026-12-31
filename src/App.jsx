@@ -88,7 +88,7 @@ useEffect(()=>{let dead=false;const load=async()=>{try{const r=await fetch('http
 useEffect(()=>{
 const apiKey=import.meta.env.VITE_MAPPLS_WORLD_KEY;
 if(!apiKey||!map.current)return;
-let dead=false,view=null;
+let dead=false,view=null,startupTimer=null;
 const init=async()=>{
 try{
 const [{ImmersiveView,isSupported},{MapplsClient}]=await Promise.all([
@@ -110,6 +110,7 @@ viewer.current=fallback;
 fallback.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',credit:'© OpenStreetMap contributors',maximumLevel:19}));
 fallback.scene.globe.enableLighting=true;fallback.scene.skyAtmosphere.show=true;
 fallback.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(C.lon,C.lat,10500),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0},duration:1.6});
+setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback is rendering · loading building tiles in the background…');setReady(true);
 places.forEach((p,index)=>fallback.entities.add({position:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,35),point:{pixelSize:13,color:Cesium.Color.fromCssColorString('#f2c66d'),outlineColor:Cesium.Color.fromCssColorString('#102331'),outlineWidth:3},label:{text:p.name,font:'bold 12px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:4,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-20),scaleByDistance:new Cesium.NearFarScalar(1200,1,30000,.35),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,35000)},properties:{placeName:p.name,type:p.type}}));
 const handler=new Cesium.ScreenSpaceEventHandler(fallback.scene.canvas);
 handler.setInputAction(movement=>{const hit=fallback.scene.pick(movement.position);const name=hit?.id?.properties?.placeName?.getValue?.();const p=places.find(item=>item.name===name);if(p){setSelected({...p,summary:placeInfo[p.name]||''});fallback.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,4200),duration:1.2});}},Cesium.ScreenSpaceEventType.LEFT_CLICK);
@@ -117,7 +118,7 @@ if(ionToken){
 try{const buildings=await Cesium.createOsmBuildingsAsync();if(dead||fallback.isDestroyed())return;fallback.scene.primitives.add(buildings);setBuildingCount('GLOBAL 3D');setBuildingStatus('Cesium OSM Buildings · mapped 3D building tiles loaded; coverage and building detail vary by area.');}
 catch{setBuildingStatus('3D fallback active; building tiles could not load. Check the Cesium ion token.');}
 }else setBuildingStatus('3D fallback active with mapped place markers. Add a Cesium ion token for global 3D building tiles.');
-setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback active · Cesium building tiles');setReady(true);
+setMapplsActive(false);setPhoto(true);setWorldStatus('3D fallback active · Cesium building tiles');
 };
 if(!isSupported()){
 setWorldStatus('Mappls 3D is not supported on this device; loading the Cesium 3D fallback.');
@@ -150,6 +151,7 @@ view.setControlMode('orbit');
 view.setLighting('day');
 view.on('load',()=>{
 if(dead)return;
+if(startupTimer){clearTimeout(startupTimer);startupTimer=null;}
 setMapplsActive(true);
 setPhoto(true);
 try{view.setQuality('high');view.setLayerVisible('buildings',true);view.setLayerVisible('trees',true);view.setLayerVisible('roads',true);view.setLayerVisible('water',true);view.setLayerVisible('labels',true);view.setLayerVisible('markers',true);}catch{}
@@ -172,6 +174,12 @@ if(status.scene==='live')setPhoto(true);
 view.on('error',event=>{
 if(!dead){setWorldStatus('Mappls World error: '+(event?.message||'Loading the 3D fallback…'));if(!fallbackTimer)fallbackTimer=setTimeout(()=>startCesiumFallback(),1200);}
 });
+startupTimer=setTimeout(()=>{
+if(!dead&&!ready){
+setWorldStatus('Mappls 3D did not finish starting. Switching to the Cesium fallback…');
+startCesiumFallback();
+}
+},15000);
 view.on('click',async({pick})=>{
 if(!pick){setSelected(null);return;}
 const pickedName=pick.name||'';
@@ -198,6 +206,7 @@ await startCesiumFallback();
 init();
 return()=>{
 dead=true;
+if(startupTimer)clearTimeout(startupTimer);
 view?.destroy();
 mapplsView.current=null;
 mapplsClient.current=null;
