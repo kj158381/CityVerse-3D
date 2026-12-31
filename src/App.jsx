@@ -42,6 +42,51 @@ function getSolarElevation(date,lat=13.0827,lon=80.2707){
  const ha=(solarMinutes/4-180)*rad,phi=lat*rad;
  return Math.asin(Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(ha))/rad;
 }
+function addChennaiAnimatedWater(viewer){
+ // A dedicated sea polygon keeps the Bay of Bengal animated even when Google 3D Tiles hides the Cesium globe.
+ const coast=[[80.331,13.245],[80.323,13.19],[80.315,13.14],[80.306,13.105],[80.296,13.075],[80.287,13.045],[80.279,13.012],[80.273,12.975],[80.270,12.935],[80.273,12.89],[80.281,12.84],[80.291,12.785]];
+ const offshore=[[80.355,12.775],[80.405,12.81],[80.444,12.87],[80.463,12.95],[80.466,13.04],[80.455,13.13],[80.431,13.205],[80.393,13.255]];
+ const positions=[...coast,...offshore].map(([lon,lat])=>Cesium.Cartesian3.fromDegrees(lon,lat,2.2));
+ const hierarchy=new Cesium.PolygonHierarchy(positions);
+ const waterMaterial=Cesium.Material.fromType(Cesium.Material.WaterType,{
+  baseWaterColor:new Cesium.Color(.005,.075,.15,.96),
+  blendColor:new Cesium.Color(.015,.42,.48,.92),
+  normalMap:Cesium.buildModuleUrl('Assets/Textures/waterNormals.jpg'),
+  frequency:850,
+  animationSpeed:.015,
+  amplitude:10.0,
+  specularIntensity:1.25
+ });
+ const waterPrimitive=new Cesium.Primitive({
+  geometryInstances:new Cesium.GeometryInstance({geometry:new Cesium.PolygonGeometry({
+   polygonHierarchy:hierarchy,
+   perPositionHeight:true,
+   vertexFormat:Cesium.MaterialAppearance.MaterialSupport.ALL.vertexFormat
+  })}),
+  appearance:new Cesium.MaterialAppearance({
+   material:waterMaterial,
+   materialSupport:Cesium.MaterialAppearance.MaterialSupport.ALL,
+   faceForward:true,
+   translucent:true,
+   closed:false
+  }),
+  asynchronous:true,
+  show:true
+ });
+ viewer.scene.primitives.add(waterPrimitive);
+ const foamLines=[];
+ const foamOffsets=[.00065,.00135,.00205];
+ foamOffsets.forEach((offset,index)=>{
+  const points=coast.slice(1,-1).map(([lon,lat])=>Cesium.Cartesian3.fromDegrees(lon+offset,lat,3.2+index*.15));
+  const pulse=new Cesium.CallbackProperty(()=>{
+   const t=Date.now()/1000;
+   const alpha=.12+.22*(.5+.5*Math.sin(t*1.35-index*1.7));
+   return Cesium.Color.fromCssColorString('#b9fff1').withAlpha(alpha);
+  },false);
+  foamLines.push(viewer.entities.add({polyline:{positions:points,width:index===0?2.6:1.4,material:new Cesium.PolylineGlowMaterialProperty({glowPower:.18,taperPower:.7,color:pulse})}}));
+ });
+ return {primitive:waterPrimitive,foam:foamLines};
+}
 function makePathPosition(route,height,start,span,phase=0){
  const property=new Cesium.SampledPositionProperty();
  const points=route.map(p=>({lon:p[0],lat:p[1]}));
@@ -121,11 +166,12 @@ export default function App(){
  const visibleEntities=useMemo(()=>entitiesRef.current,[]);
  useEffect(()=>{
   if(!mapRef.current)return;
-  let disposed=false,raf=0,clockTimer=0,liveTimer=0,overpassAbort=null,googleTileset=null;
+  let disposed=false,raf=0,clockTimer=0,liveTimer=0,overpassAbort=null,googleTileset=null,animatedWater=null;
   const viewer=new Cesium.Viewer(mapRef.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:true,requestRenderMode:false,maximumRenderTimeChange:Infinity,terrainProvider:undefined,baseLayer:false});
   viewerRef.current=viewer;
   viewer.scene.globe.enableLighting=true;
   viewer.scene.globe.showWaterEffect=true;
+  animatedWater=addChennaiAnimatedWater(viewer);
   viewer.scene.shadowMap.enabled=true;
   viewer.scene.globe.shadows=Cesium.ShadowMode.ENABLED;
   viewer.scene.globe.terrainShadows=Cesium.ShadowMode.ENABLED;
@@ -209,7 +255,7 @@ export default function App(){
   return()=>{disposed=true;cancelAnimationFrame(raf);clearInterval(liveTimer);clearInterval(clockTimer);overpassAbort?.abort();handler.destroy();if(!viewer.isDestroyed())viewer.destroy();viewerRef.current=null;entitiesRef.current=[];roadsRef.current=[];visualPartsRef.current=[];};
  },[token]);
  const layersRef=useRef(layers),clockRef=useRef(liveClock),buildingsRef=useRef(null);
- useEffect(()=>{layersRef.current=layers;const v=viewerRef.current;if(!v)return;const altitude=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;entitiesRef.current.forEach(e=>{const k=e.properties?.kind?.getValue(v.clock.currentTime);if(k==='plane')e.show=layers.planes;else if(k==='ship')e.show=layers.ships;else if(k==='train'||k==='bus'||k==='vehicle')e.show=layers.ground&&altitude<35000;});roadsRef.current.forEach(e=>e.show=layers.roads);if(buildingsRef.current)buildingsRef.current.show=layers.buildings;v.scene.globe.showWaterEffect=layers.oceans;},[layers]);
+ useEffect(()=>{layersRef.current=layers;const v=viewerRef.current;if(!v)return;const altitude=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;entitiesRef.current.forEach(e=>{const k=e.properties?.kind?.getValue(v.clock.currentTime);if(k==='plane')e.show=layers.planes;else if(k==='ship')e.show=layers.ships;else if(k==='train'||k==='bus'||k==='vehicle')e.show=layers.ground&&altitude<35000;});roadsRef.current.forEach(e=>e.show=layers.roads);if(buildingsRef.current)buildingsRef.current.show=layers.buildings;v.scene.globe.showWaterEffect=layers.oceans;if(animatedWater){animatedWater.primitive.show=layers.oceans;animatedWater.foam.forEach(line=>line.show=layers.oceans);}},[layers]);
  useEffect(()=>{clockRef.current=liveClock;const v=viewerRef.current;if(v)v.clock.shouldAnimate=liveClock;},[liveClock]);
  useEffect(()=>{const v=viewerRef.current;if(!v)return;const now=new Date();const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0)-330*60000+timeValue*3600000);v.clock.currentTime=Cesium.JulianDate.fromDate(d);v.clock.shouldAnimate=false;v.scene.globe.enableLighting=true;v.scene.requestRender();},[timeValue]);
  const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:-55),roll:0},duration:2.2});};
@@ -219,7 +265,7 @@ export default function App(){
  const zoomBy=factor=>{const v=viewerRef.current;if(!v)return;v.camera.zoomIn(Math.max(80,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*(1-factor))));};
  const zoomOut=()=>{const v=viewerRef.current;if(!v)return;v.camera.zoomOut(Math.max(100,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*.45)));};
  const resetZoom=()=>{const v=viewerRef.current;if(!v)return;const p=PRESETS.find(x=>x.label.toUpperCase()===cameraName)||PRESETS[1];v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),duration:1.1});};
- const layerRows=[['oceans','Oceans','Terrain water masks & wave effect'],['buildings','3D buildings','Global mapped building tiles'],['planes','Aircraft','OpenSky snapshot + simulation'],['ships','Ships','Procedural shipping lanes'],['ground','Ground transport','Metro, rail, buses and traffic'],['roads','Road & rail geometry','OpenStreetMap network']];
+ const layerRows=[['oceans','Oceans','Animated Bay of Bengal waves & shoreline foam'],['buildings','3D buildings','Global mapped building tiles'],['planes','Aircraft','OpenSky snapshot + simulation'],['ships','Ships','Procedural shipping lanes'],['ground','Ground transport','Metro, rail, buses and traffic'],['roads','Road & rail geometry','OpenStreetMap network']];
  return <main className="world-app">
   <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
   <section className="world-map"><div ref={mapRef} className="world-canvas"/>
