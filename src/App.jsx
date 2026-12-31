@@ -45,14 +45,20 @@ function getSolarElevation(date,lat=13.0827,lon=80.2707){
 }
 function makePathPosition(route,height,start,span,phase=0){
  const property=new Cesium.SampledPositionProperty();
- const points=route.map(p=>({lon:p[0],lat:p[1]}));
+ const points=(Array.isArray(route)?route:[]).filter(p=>Array.isArray(p)&&p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90);
+ if(points.length<2)throw new Error('Traffic route requires at least two valid longitude/latitude points');
  const total=points.length-1;
  for(let i=0;i<=total*12;i++){
   const t=i/(total*12),segment=Math.min(total-1,Math.floor(t*total)),f=t*total-segment,a=points[segment],b=points[segment+1];
-  const lon=a.lon+(b.lon-a.lon)*f,lat=a.lat+(b.lat-a.lat)*f;
+  const lon=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f;
+  if(!Number.isFinite(lon)||!Number.isFinite(lat))continue;
   const time=Cesium.JulianDate.addSeconds(start,t*span,new Cesium.JulianDate());
-  property.addSample(time,Cesium.Cartesian3.fromDegrees(lon,lat,height));
+  property.addSample(time,Cesium.Cartesian3.fromDegrees(lon,lat,Number.isFinite(height)?height:0));
  }
+ property.forwardExtrapolationType=Cesium.ExtrapolationType.HOLD;
+ property.forwardExtrapolationDuration=0;
+ property.backwardExtrapolationType=Cesium.ExtrapolationType.HOLD;
+ property.backwardExtrapolationDuration=0;
  property.setInterpolationOptions({interpolationDegree:1,interpolationAlgorithm:Cesium.LinearApproximation});
  return property;
 }
@@ -76,7 +82,7 @@ function addVehicleVisual(viewer,entity,kind){
  const modelPath={plane:'/models/airplane.glb',ship:'/models/cargo_ship.glb',train:'/models/train.glb',bus:'/models/bus.glb',vehicle:'/models/car.glb'}[kind];
  const parts=[];
  const localPosition=(time,offset)=>{
-  const base=entity.position?.getValue(time);if(!base)return Cesium.Cartesian3.ZERO;
+  const base=entity.position?.getValue(time);if(!base||!Number.isFinite(base.x)||!Number.isFinite(base.y)||!Number.isFinite(base.z))return undefined;
   const q=entity.orientation?.getValue(time);if(!q)return base;
   const rotation=Cesium.Matrix3.fromQuaternion(q);
   const delta=Cesium.Matrix3.multiplyByVector(rotation,new Cesium.Cartesian3(offset[0],offset[1],offset[2]),new Cesium.Cartesian3());
