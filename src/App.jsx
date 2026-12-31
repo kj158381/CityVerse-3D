@@ -104,7 +104,7 @@ export default function App(){
  const [status,setStatus]=useState('Starting Cesium world…'),[terrainStatus,setTerrainStatus]=useState('Terrain loading'),[feed,setFeed]=useState('Procedural transport simulation'),[selected,setSelected]=useState(null),[follow,setFollow]=useState(false);
  const [layers,setLayers]=useState({oceans:true,buildings:true,planes:true,ships:true,ground:true,roads:true});
  const [liveClock,setLiveClock]=useState(true),[timeValue,setTimeValue]=useState(12),[night,setNight]=useState(false),[height,setHeight]=useState(0),[counts,setCounts]=useState({planes:0,ships:0,ground:0}),[worldReady,setWorldReady]=useState(false);
- const [clockLabel,setClockLabel]=useState('--:--:--'),[cameraName,setCameraName]=useState('CHENNAI OVERVIEW');
+ const [clockLabel,setClockLabel]=useState('--:--:--'),[utcLabel,setUtcLabel]=useState('--:--:--'),[cameraName,setCameraName]=useState('CHENNAI OVERVIEW'),[clockSpeed,setClockSpeed]=useState(1),[lightingPreset,setLightingPreset]=useState('LIVE REAL-TIME');
  const token=import.meta.env.VITE_CESIUM_ION_TOKEN;
  const visibleEntities=useMemo(()=>entitiesRef.current,[]);
  useEffect(()=>{
@@ -114,6 +114,8 @@ export default function App(){
   viewerRef.current=viewer;
   viewer.scene.globe.enableLighting=true;
   viewer.scene.globe.showWaterEffect=true;
+  viewer.shadows=true;
+  viewer.terrainShadows=Cesium.ShadowMode.ENABLED;
   viewer.scene.skyAtmosphere.show=true;
   viewer.scene.fog.enabled=true;
   viewer.scene.globe.depthTestAgainstTerrain=true;
@@ -124,7 +126,7 @@ export default function App(){
   viewer.clock.shouldAnimate=true;
   const handler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   handler.setInputAction(m=>{const hit=viewer.scene.pick(m.position);const entity=hit?.id;if(entity?.properties?.kind){const p=entity.properties;setSelected({id:entity.id,name:p.name?.getValue(viewer.clock.currentTime)||entity.name,kind:p.kind?.getValue(viewer.clock.currentTime),speed:p.speed?.getValue(viewer.clock.currentTime),altitude:p.altitude?.getValue(viewer.clock.currentTime),route:p.route?.getValue(viewer.clock.currentTime),source:p.source?.getValue(viewer.clock.currentTime)});setFollow(false);viewer.trackedEntity=undefined;}},Cesium.ScreenSpaceEventType.LEFT_CLICK);
-  const tick=()=>{if(disposed)return;const date=Cesium.JulianDate.toDate(viewer.clock.currentTime);setClockLabel(date.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'}));setHeight(Math.round(Cesium.Cartographic.fromCartesian(viewer.camera.positionWC).height));raf=requestAnimationFrame(tick)};
+  const tick=()=>{if(disposed)return;const date=Cesium.JulianDate.toDate(viewer.clock.currentTime);setClockLabel(date.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'}));setUtcLabel(date.toISOString().slice(11,19));const hour=date.getHours()+date.getMinutes()/60;const nightFactor=Cesium.Math.clamp((18-hour)/12,0,1);viewer.scene.skyAtmosphere.hueShift=Cesium.Math.lerp(0,-.12,nightFactor);viewer.scene.skyAtmosphere.saturationShift=Cesium.Math.lerp(0,.18,nightFactor);viewer.scene.skyAtmosphere.brightnessShift=Cesium.Math.lerp(0,-.35,nightFactor);if(googleTileset?.customShader){try{googleTileset.customShader.setUniform('u_night',nightFactor);}catch{}}setHeight(Math.round(Cesium.Cartographic.fromCartesian(viewer.camera.positionWC).height));raf=requestAnimationFrame(tick)};
   tick();
   const preset=PRESETS[1];viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(preset.lon,preset.lat,preset.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(-58),roll:0},duration:0});
   const addSimulation=()=>{
@@ -168,7 +170,7 @@ export default function App(){
     Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:8,maximumNumberOfLoadedTiles:1200,dynamicScreenSpaceError:true})
      .then(tileset=>{
       if(disposed){tileset.destroy();return;}
-      googleTileset=tileset;tileset.show=layersRef.current.buildings;viewer.scene.primitives.add(tileset);
+      googleTileset=tileset;tileset.show=layersRef.current.buildings;try{tileset.customShader=new Cesium.CustomShader({lightingModel:Cesium.LightingModel.PBR,uniforms:{u_night:{type:Cesium.UniformType.FLOAT,value:0}},fragmentShaderText:'void fragment(inout czm_modelMaterial material) { material.emissive += vec3(0.055, 0.031, 0.012) * u_night; }'});}catch(error){console.warn('Night emissive shader unavailable',error);}viewer.scene.primitives.add(tileset);
       viewer.scene.globe.show=false;viewer.imageryLayers.removeAll();buildingsRef.current=tileset;
       setTerrainStatus('Google Photorealistic 3D Tiles · streaming');
       setStatus('Photorealistic 3D world online · zoom into Chennai for city detail');
@@ -196,7 +198,7 @@ export default function App(){
  const layersRef=useRef(layers),clockRef=useRef(liveClock),buildingsRef=useRef(null);
  useEffect(()=>{layersRef.current=layers;const v=viewerRef.current;if(!v)return;const altitude=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;entitiesRef.current.forEach(e=>{const k=e.properties?.kind?.getValue(v.clock.currentTime);if(k==='plane')e.show=layers.planes;else if(k==='ship')e.show=layers.ships;else if(k==='train'||k==='bus'||k==='vehicle')e.show=layers.ground&&altitude<35000;});roadsRef.current.forEach(e=>e.show=layers.roads);if(buildingsRef.current)buildingsRef.current.show=layers.buildings;v.scene.globe.showWaterEffect=layers.oceans;},[layers]);
  useEffect(()=>{clockRef.current=liveClock;const v=viewerRef.current;if(v)v.clock.shouldAnimate=liveClock;},[liveClock]);
- useEffect(()=>{const v=viewerRef.current;if(!v)return;const d=new Date();d.setHours(Math.floor(timeValue),Math.round((timeValue%1)*60),0,0);v.clock.currentTime=Cesium.JulianDate.fromDate(d);v.scene.globe.enableLighting=true;v.scene.requestRender();},[timeValue]);
+ useEffect(()=>{const v=viewerRef.current;if(!v)return;const now=new Date();const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0)-330*60000+timeValue*3600000);v.clock.currentTime=Cesium.JulianDate.fromDate(d);v.clock.shouldAnimate=false;v.scene.globe.enableLighting=true;v.scene.requestRender();},[timeValue]);
  const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:-55),roll:0},duration:2.2});};
  const followVehicle=()=>{const v=viewerRef.current;const entity=entitiesRef.current.find(e=>e.id===selected?.id);if(v&&entity){v.trackedEntity=entity;setFollow(true);}};
  const toggle=k=>setLayers(x=>({...x,[k]:!x[k]}));
