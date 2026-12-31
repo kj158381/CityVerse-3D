@@ -188,7 +188,7 @@ export default function App(){
  return <main className="world-app">
   <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
   <section className="world-map"><div ref={mapRef} className="world-canvas" style={{display:cityMode?"none":"block"}}/>
-   <button className="city-mode-toggle" onClick={()=>setCityMode(x=>!x)}>{cityMode?"← WORLD GLOBE":"3D CHENNAI MODEL →"}</button>
+   {!cityMode&&<button className="city-mode-toggle" onClick={()=>setCityMode(true)}>OPEN 3D CHENNAI CITY →</button>}
    {cityMode&&<ProceduralCity onBack={()=>setCityMode(false)} timeOfDay={timeValue}/> }
    <div className="world-presets"><div className="hud-label">CAMERA DESTINATIONS</div><div className="preset-scroll">{PRESETS.map(p=><button key={p.id} onClick={()=>flyTo(p)} className={cameraName===p.label.toUpperCase()?'active':''}><Icon name={p.id==='global'?'globe':'pin'}/>{p.label}</button>)}</div></div>
    <div className="world-layers"><div className="hud-label"><Icon name="layers"/> LIVE LAYERS</div>{layerRows.map(([k,n,d])=><button key={k} className="layer-row" onClick={()=>toggle(k)}><span><b>{n}</b><small>{d}</small></span><i className={layers[k]?'on':''}/></button>)}</div>
