@@ -66,6 +66,6 @@ export default function ProceduralCity({onBack,timeOfDay=12}){
  useEffect(()=>{if(!api.current)return;const t=((timeOfDay%24)+24)%24;const daylight=Math.max(0,Math.sin((t-6)/12*Math.PI));api.current.sun.intensity=.12+daylight*3.1;api.current.hemi.intensity=.35+daylight*1.5;api.current.city.windows.material.emissiveIntensity=THREE.MathUtils.clamp((.55-daylight)*2.2,0,1.7)},[timeOfDay]);
  return <div className="procedural-city" ref={host}>
   <div className="city-scene-hud"><div><b>CHENNAI · PROCEDURAL DISTRICT</b><small>GENERATED URBAN MASSING · GPU INSTANCED</small></div><button onClick={onBack}>← BACK TO WORLD</button></div>
-  <div className="city-scene-stats"><span>BUILDINGS <b>~330</b></span><span>INSTANCED TREES <b>169</b></span><span>REAL-TIME LIGHTING <b>ON</b></span></div>
+  <div className="city-scene-stats"><span>BUILDINGS <b>200</b></span><span>INSTANCED TREES <b>200</b></span><span>REAL-TIME LIGHTING <b>ON</b></span></div>
  </div>
 }
