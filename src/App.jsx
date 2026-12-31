@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as Cesium from 'cesium';
+import ProceduralCity from './ProceduralCity.jsx';
 
 const CHENNAI={lon:80.2707,lat:13.0827};
 const PRESETS=[
@@ -179,13 +180,16 @@ export default function App(){
  const followVehicle=()=>{const v=viewerRef.current;const entity=entitiesRef.current.find(e=>e.id===selected?.id);if(v&&entity){v.trackedEntity=entity;setFollow(true);}};
  const toggle=k=>setLayers(x=>({...x,[k]:!x[k]}));
  const [clockSyncNote,setClockSyncNote]=useState('');
+ const [cityMode,setCityMode]=useState(false);
  const zoomBy=factor=>{const v=viewerRef.current;if(!v)return;v.camera.zoomIn(Math.max(80,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*(1-factor))));};
  const zoomOut=()=>{const v=viewerRef.current;if(!v)return;v.camera.zoomOut(Math.max(100,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*.45)));};
  const resetZoom=()=>{const v=viewerRef.current;if(!v)return;const p=PRESETS.find(x=>x.label.toUpperCase()===cameraName)||PRESETS[1];v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),duration:1.1});};
  const layerRows=[['oceans','Oceans','Terrain water masks & wave effect'],['buildings','3D buildings','Global mapped building tiles'],['planes','Aircraft','OpenSky snapshot + simulation'],['ships','Ships','Procedural shipping lanes'],['ground','Ground transport','Metro, rail, buses and traffic'],['roads','Road & rail geometry','OpenStreetMap network']];
  return <main className="world-app">
   <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
-  <section className="world-map"><div ref={mapRef} className="world-canvas"/>
+  <section className="world-map"><div ref={mapRef} className="world-canvas" style={{display:cityMode?"none":"block"}}/>
+   <button className="city-mode-toggle" onClick={()=>setCityMode(x=>!x)}>{cityMode?"← WORLD GLOBE":"3D CHENNAI MODEL →"}</button>
+   {cityMode&&<ProceduralCity onBack={()=>setCityMode(false)} timeOfDay={timeValue}/> }
    <div className="world-presets"><div className="hud-label">CAMERA DESTINATIONS</div><div className="preset-scroll">{PRESETS.map(p=><button key={p.id} onClick={()=>flyTo(p)} className={cameraName===p.label.toUpperCase()?'active':''}><Icon name={p.id==='global'?'globe':'pin'}/>{p.label}</button>)}</div></div>
    <div className="world-layers"><div className="hud-label"><Icon name="layers"/> LIVE LAYERS</div>{layerRows.map(([k,n,d])=><button key={k} className="layer-row" onClick={()=>toggle(k)}><span><b>{n}</b><small>{d}</small></span><i className={layers[k]?'on':''}/></button>)}</div>
    <div className="world-telemetry"><div className="hud-label">WORLD TELEMETRY</div><div className="telemetry-grid"><div><Icon name="plane"/><b>{counts.planes}</b><small>AIRCRAFT</small></div><div><Icon name="ship"/><b>{counts.ships}</b><small>SHIPS</small></div><div><Icon name="train"/><b>{counts.ground}</b><small>GROUND</small></div></div><p>{feed}</p><p>{terrainStatus}</p><p>CAMERA ALTITUDE · {(height/1000).toFixed(1)} KM</p></div>
