@@ -225,3 +225,5 @@ html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
 .city-mode-toggle{top:168px;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;padding:12px 18px;font-size:9px;box-shadow:0 12px 32px #0008}
 .city-mode-toggle:hover{transform:translateX(-50%) translateY(-1px)}
 @media(max-width:760px){.city-mode-toggle{top:154px;left:50%;right:auto;transform:translateX(-50%);padding:10px 13px}}
+
+.building-diagnostic{color:#79d9c8!important;border-left:2px solid #3eaa9a;padding-left:8px;overflow-wrap:anywhere;font-size:9px!important;line-height:1.55}
