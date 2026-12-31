@@ -6,7 +6,7 @@ const COMMANDS=[
 'python -m pip install -r scripts/cma/requirements.txt',
 'python scripts/cma/prepare_cma.py --pbf data/source/india-latest.osm.pbf --boundary data/source/cma_boundary.geojson --out public/data/cma --tile-size-m 2000'
 ];
-const SOURCES='India OSM PBF: https://download.geofabrik.de/asia/india/india-latest.osm.pbf\nOfficial expanded CMA boundary: obtain the 5,904 km² CMDA GeoJSON and save as data/source/cma_boundary.geojson. Do not substitute the old 1,189 km² boundary.';
+const SOURCES='India OSM PBF: https://download.geofabrik.de/asia/india-latest.osm.pbf\nOfficial expanded CMA boundary: obtain the 5,904 km² CMDA GeoJSON and save as data/source/cma_boundary.geojson. Do not substitute the old 1,189 km² boundary.';
 export default function StageOnePanel(){
  const [open,setOpen]=useState(false),[copied,setCopied]=useState(''),[notice,setNotice]=useState('');
  const copy=async(value,label)=>{try{await navigator.clipboard.writeText(value);setCopied(label);setNotice(label+' copied.');setTimeout(()=>setCopied(''),2200);}catch{setNotice('Clipboard permission unavailable.');}};
