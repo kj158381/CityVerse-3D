@@ -1,6 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {AfterimagePass} from 'three/addons/postprocessing/AfterimagePass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 
 const GRID=34,ROAD_COUNT=13,ROAD_SPAN=GRID*ROAD_COUNT;
 const rand=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
@@ -25,7 +32,8 @@ function createCity(scene){
  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){if((i+j)%3===0){for(let k=0;k<7;k++){const s=new THREE.Mesh(crossGeo,white);s.rotation.x=-Math.PI/2;s.position.set(i*GRID-5+k*1.6,-.37,j*GRID+7.1);root.add(s)}}}
  // Ocean, shore strip and animated wave mesh.
  const shore=new THREE.Mesh(new THREE.PlaneGeometry(1900,18),mat(0xc9bfa5,.92));shore.rotation.x=-Math.PI/2;shore.position.set(0,-.3,-610);root.add(shore);
- const waterGeo=new THREE.PlaneGeometry(1900,650,190,65),waterMat=new THREE.MeshPhysicalMaterial({color:0x087d9d,metalness:.18,roughness:.18,clearcoat:1,clearcoatRoughness:.08});
+ const waterGeo=new THREE.PlaneGeometry(1900,650,190,65),waterMat=new THREE.MeshPhysicalMaterial({color:0x087d9d,metalness:.18,roughness:.2,clearcoat:1,clearcoatRoughness:.08,transparent:true,opacity:.42});
+ const reflector=new Reflector(new THREE.PlaneGeometry(1900,650),{clipBias:.002,textureWidth:1024,textureHeight:1024,color:0x8aaab4});reflector.rotation.x=-Math.PI/2;reflector.position.set(0,-.46,-940);root.add(reflector);
  const water=new THREE.Mesh(waterGeo,waterMat);water.rotation.x=-Math.PI/2;water.position.set(0,-.42,-940);root.add(water);const waterBase=waterGeo.attributes.position.array.slice();
  // Building massing: varied Chennai-style low-rise blocks, apartments and glass towers.
  const palette=[0xc7bda9,0xb7b7ad,0xd0c8b8,0x9eb0b4,0x879ba1,0xe0d9c9,0xa88f79,0x718994];
@@ -97,7 +105,7 @@ function createCity(scene){
   g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});root.add(g);return g;
  }
  const kinds=['car','car','car','auto','bus','truck','van','car'];for(let i=0;i<42;i++){const kind=kinds[i%kinds.length],g=vehicle(kind,i);traffic.push({g,lane:i%13-6,offset:rand(i+99)*ROAD_SPAN,speed:7+rand(i+40)*12,axis:i%2,dir:i%3===0?-1:1,kind})}
- return {root,windows,buildingCount,trees:treeCount,waterGeo,waterBase,traffic};
+ return {root,windows,buildingCount,trees:treeCount,waterGeo,waterBase,traffic,reflector};
 }
 export default function ProceduralCity({onBack,timeOfDay=12}){
  const host=useRef(null),api=useRef(null),[cameraMode,setCameraMode]=useState('orbit');
@@ -110,13 +118,23 @@ export default function ProceduralCity({onBack,timeOfDay=12}){
   const hemi=new THREE.HemisphereLight(0xd5edff,0x3a4032,1.7);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xffe3c0,3.1);sun.position.set(-260,420,210);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-650;sun.shadow.camera.right=650;sun.shadow.camera.top=650;sun.shadow.camera.bottom=-650;sun.shadow.bias=-.0002;scene.add(sun);
   const fill=new THREE.DirectionalLight(0x75bcd8,.7);fill.position.set(300,180,-300);scene.add(fill);
-  const city=createCity(scene);api.current={sun,hemi,renderer,camera,controls,city};
-  const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};const observer=new ResizeObserver(resize);observer.observe(el);resize();
+  const city=createCity(scene);
+  // Post-processing: emissive bloom, restrained temporal motion blur, cinematic colour grade.
+  const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+  const afterimage=new AfterimagePass();afterimage.uniforms.damp.value=.91;composer.addPass(afterimage);
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(el.clientWidth||1,el.clientHeight||1),.42,.55,.82));
+  const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uSaturation:{value:1.08},uContrast:{value:1.07},uWarmth:{value:.035}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float uSaturation;uniform float uContrast;uniform float uWarmth;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));vec3 sat=mix(vec3(l),c.rgb,uSaturation);sat=(sat-.5)*uContrast+.5;sat.r+=uWarmth;sat.b-=uWarmth*.35;gl_FragColor=vec4(sat,c.a);}'});
+  composer.addPass(grade);composer.addPass(new OutputPass());
+  // Stylised sun shafts in the haze; lightweight additive cones, not a costly full-screen raymarch.
+  const shaftMat=new THREE.MeshBasicMaterial({color:0xffd49a,transparent:true,opacity:.055,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  const shafts=[];for(let i=0;i<3;i++){const beam=new THREE.Mesh(new THREE.CylinderGeometry(0,95+i*28,520,24,1,true),shaftMat);beam.position.set(-260+i*52,185,-250-i*35);beam.rotation.z=-.18;beam.rotation.x=.12;scene.add(beam);shafts.push(beam)}
+  api.current={sun,hemi,renderer,composer,camera,controls,city,shafts};
+  const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);composer.setSize(w,h)};const observer=new ResizeObserver(resize);observer.observe(el);resize();
   let raf=0,last=0;const animate=now=>{raf=requestAnimationFrame(animate);const t=((timeOfDay%24)+24)%24,day=Math.max(0,Math.sin((t-6)/12*Math.PI));controls.update();sun.intensity=.12+day*3.1;hemi.intensity=.35+day*1.5;city.windows.material.emissiveIntensity=THREE.MathUtils.clamp((.55-day)*2.2,0,1.7);
    const pos=city.waterGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=city.waterBase[i*3],y=city.waterBase[i*3+1];pos.setZ(i,city.waterBase[i*3+2]+Math.sin(x*.018+now*.0008)*1.1+Math.cos(y*.035+now*.0011)*.55)}pos.needsUpdate=true;city.waterGeo.computeVertexNormals();
    city.traffic.forEach(v=>{const d=(v.offset+now*.001*v.speed*60)%ROAD_SPAN,along=v.dir>0?d:ROAD_SPAN-d;if(v.axis===0){v.g.position.set(-ROAD_SPAN/2+along,0,v.lane*GRID+(v.dir>0?3.3:-3.3));v.g.rotation.y=v.dir>0?0:Math.PI}else{v.g.position.set(v.lane*GRID+(v.dir>0?3.3:-3.3),0,-ROAD_SPAN/2+along);v.g.rotation.y=v.dir>0?Math.PI/2:-Math.PI/2}});
-   renderer.render(scene,camera)};animate(0);
-  return()=>{cancelAnimationFrame(raf);observer.disconnect();controls.dispose();city.root.traverse(o=>{o.geometry?.dispose?.();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});renderer.dispose();renderer.domElement.remove();api.current=null};
+   composer.render()};animate(0);
+  return()=>{cancelAnimationFrame(raf);observer.disconnect();controls.dispose();city.reflector.getRenderTarget().dispose();composer.dispose();city.root.traverse(o=>{o.geometry?.dispose?.();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});renderer.dispose();renderer.domElement.remove();api.current=null};
  },[]);
  useEffect(()=>{if(!api.current)return;const {sun,hemi,city}=api.current,t=((timeOfDay%24)+24)%24,day=Math.max(0,Math.sin((t-6)/12*Math.PI));sun.intensity=.12+day*3.1;hemi.intensity=.35+day*1.5;city.windows.material.emissiveIntensity=THREE.MathUtils.clamp((.55-day)*2.2,0,1.7)},[timeOfDay]);
  const setView=mode=>{const a=api.current;if(!a)return;setCameraMode(mode);if(mode==='street'){a.camera.position.set(0,3.8,105);a.controls.target.set(0,3.5,-90);a.controls.minDistance=1.5;a.controls.maxDistance=280;a.controls.maxPolarAngle=Math.PI*.46}else{a.camera.position.set(330,270,390);a.controls.target.set(0,22,0);a.controls.minDistance=35;a.controls.maxDistance=1900;a.controls.maxPolarAngle=Math.PI*.49}a.controls.update()};
