@@ -202,3 +202,20 @@ html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
 @media(max-width:480px){.world-clock-slider{bottom:6px}.clock-actions{gap:4px}.clock-actions button{font-size:7px;padding:7px 6px}.light-presets button{flex:1 1 calc(50% - 5px)}.world-telemetry{bottom:270px;top:auto}}
 
 .city-mode-toggle{position:absolute;z-index:10;right:16px;top:165px;border:1px solid #49b9a8;border-radius:9px;background:rgba(7,35,42,.94);color:#82f1dc;padding:10px 12px;font:800 8px ui-monospace,monospace;letter-spacing:.8px;cursor:pointer;box-shadow:0 8px 25px #0005}.city-mode-toggle:hover{background:#15504d}@media(max-width:760px){.city-mode-toggle{top:155px;right:9px;padding:8px;font-size:7px}}
+
+/* Chennai 3D scene controls */
+.procedural-city{position:absolute;inset:0;z-index:7;overflow:hidden;background:#91b7c3}
+.procedural-city canvas{display:block;width:100%;height:100%;outline:0}
+.city-scene-hud{position:absolute;z-index:3;top:18px;left:18px;right:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+.city-scene-hud>div,.city-scene-hud button{pointer-events:auto;background:rgba(4,17,28,.9);border:1px solid #4b8790;border-radius:11px;padding:12px 15px;box-shadow:0 10px 28px #0014}
+.city-scene-hud b{display:block;color:#e9fbff;font:800 11px ui-monospace,monospace;letter-spacing:1.3px}
+.city-scene-hud small{display:block;margin-top:5px;color:#83b5c1;font:8px ui-monospace,monospace;letter-spacing:.8px}
+.city-scene-hud button,.city-camera-controls button{color:#8bf0dc;font:800 8px ui-monospace,monospace;letter-spacing:.8px;cursor:pointer}
+.city-camera-controls{position:absolute;z-index:3;top:94px;right:18px;display:flex;align-items:center;gap:6px;padding:8px;background:rgba(4,17,28,.9);border:1px solid #426d7c;border-radius:11px;box-shadow:0 10px 28px #0014}
+.city-camera-controls button{padding:10px 12px;border:1px solid #31586a;border-radius:8px;background:#102a3b;color:#c5dce4}
+.city-camera-controls button.active,.city-camera-controls button:hover{background:#15504d;color:#8bf0dc;border-color:#5bd6c1}
+.city-camera-controls span{padding:0 8px;color:#88a9b8;font:7px ui-monospace,monospace}
+.city-scene-stats{position:absolute;z-index:3;bottom:18px;left:18px;display:flex;flex-wrap:wrap;gap:7px}
+.city-scene-stats span{padding:9px 11px;border:1px solid #426d7c;border-radius:8px;background:rgba(4,17,28,.88);color:#9bb8c3;font:7px ui-monospace,monospace;letter-spacing:.5px}
+.city-scene-stats b{color:#85f0dc;margin-left:5px}
+@media(max-width:700px){.city-scene-hud{top:8px;left:8px;right:8px}.city-scene-hud>div,.city-scene-hud button{padding:9px}.city-scene-hud b{font-size:9px}.city-scene-hud small{font-size:6px}.city-camera-controls{top:74px;left:8px;right:8px;justify-content:center}.city-camera-controls button{padding:9px 10px}.city-camera-controls span{display:none}.city-scene-stats{left:8px;right:8px;bottom:8px}.city-scene-stats span{font-size:6px;padding:7px}}
