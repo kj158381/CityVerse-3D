@@ -84,3 +84,24 @@ body{background:#06101b}
  .controls button{min-width:32px;min-height:32px;padding:6px}
  .selected{max-height:calc(100% - 45% - 62px);width:min(300px,calc(100% - 18px))}
 }
+
+
+/* Expanded city controls and mobile place discovery */
+.category-select{width:100%;margin:5px 0 8px;padding:9px 10px;border:1px solid #294555;border-radius:9px;background:#0c1e2b;color:#dce7ec;font:9px 'DM Sans',sans-serif}
+.category-select:focus{outline:none;border-color:#4dcbb9}
+.controls{max-width:min(640px,calc(100% - 34px));flex-wrap:wrap;gap:6px}
+.controls button{font-size:8px;min-height:34px}
+.building-note{overflow-wrap:anywhere}
+@media(max-width:580px){
+ .sidebar{max-height:43%;padding:10px 12px 8px}
+ .sidebar .intro,.sidebar .date,.sidebar hr,.sidebar .layer-title,.sidebar .layer,.sidebar .foot{display:none}
+ .sidebar .places{display:flex;max-height:112px;overflow-y:auto;overscroll-behavior:contain}
+ .sidebar .places button{padding:7px 5px}
+ .sidebar .place-search,.sidebar .category-select{display:block;padding:8px 9px;margin:4px 0}
+ .sidebar .review-hint{display:block;font-size:8px;margin:0 0 5px}
+ .controls{top:54px;right:8px;left:8px;justify-content:flex-end;max-width:none}
+ .controls button{min-width:31px;min-height:30px;padding:6px;font-size:7px}
+ .maptop{top:9px;left:9px}
+ .selected{top:96px;max-height:calc(100% - 48% - 110px)}
+ .legend,.coords{bottom:calc(43% + 9px)}
+}
