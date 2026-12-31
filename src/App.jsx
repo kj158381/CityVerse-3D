@@ -150,21 +150,48 @@ export default function App(){
    addSimulation();
    setStatus('Chennai 3D world starting · loading satellite imagery and city tiles');
    setWorldReady(true);
-   // Google Photorealistic 3D Tiles (ion asset 2275207) replaces the base globe when available.
+   // Stable open-data base layer. Keep the globe visible while optional 3D layers load.
    const loadFallback=()=>{
     viewer.scene.globe.show=true;
     viewer.imageryLayers.removeAll();
     const provider=new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/',credit:'© OpenStreetMap contributors'});
     viewer.imageryLayers.addImageryProvider(provider);
-    setTerrainStatus('Diagnostic mode · ellipsoid globe, no terrain or 3D tiles');
-    setStatus('Diagnostic globe active · isolating Cesium render layers');
+    setTerrainStatus('OpenStreetMap imagery · loading global terrain and mapped buildings');
+    setStatus('World globe ready · loading open 3D geographic layers');
    };
-   // TEMPORARY DIAGNOSTIC: bypass Google Photorealistic 3D Tiles.
-   // The current Cesium projection crash persists after coordinate validation;
-   // use the known globe + OSM imagery fallback to isolate the tileset layer.
    loadFallback();
 
-   // Diagnostic mode: live feeds and road geometry disabled.
+   // Cesium ion's global OSM Buildings is a real, georeferenced building dataset.
+   // Load it independently so a terrain or tiles failure cannot blank the globe.
+   if(token){
+    (async()=>{
+     try{
+      const buildings=await Cesium.createOsmBuildingsAsync();
+      if(disposed||viewer.isDestroyed()){buildings.destroy?.();return;}
+      buildingsRef.current=viewer.scene.primitives.add(buildings);
+      buildingsRef.current.show=layersRef.current.buildings;
+      setStatus('Global Earth + OpenStreetMap 3D buildings');
+      setTerrainStatus('Cesium OSM Buildings · real mapped footprints and available heights · © OpenStreetMap contributors');
+     }catch(error){
+      if(!disposed){setStatus('World globe active · 3D buildings unavailable');setTerrainStatus('OSM buildings could not load: '+(error?.message||'check Cesium ion token access'));}
+     }
+    })();
+    (async()=>{
+     try{
+      const terrain=await Cesium.createWorldTerrainAsync({requestWaterMask:true,requestVertexNormals:true});
+      if(disposed||viewer.isDestroyed())return;
+      viewer.terrainProvider=terrain;
+      viewer.scene.globe.showWaterEffect=true;
+      setTerrainStatus('Cesium World Terrain + OpenStreetMap 3D buildings · © OpenStreetMap contributors');
+     }catch(error){
+      if(!disposed){setTerrainStatus('OSM buildings / imagery active · terrain unavailable: '+(error?.message||'check ion token'));}
+     }
+    })();
+   }else{
+    setStatus('World globe ready · add a Cesium ion token for global 3D buildings and terrain');
+    setTerrainStatus('OpenStreetMap imagery only · Cesium ion token not configured');
+   }
+   // Transport overlays remain disabled until the geographic base is verified stable.
 
   };
   initialize();
