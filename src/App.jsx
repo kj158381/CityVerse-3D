@@ -5,7 +5,8 @@ import ProceduralCity from './ProceduralCity.jsx';
 const CHENNAI={lon:80.2707,lat:13.0827};
 const PRESETS=[
  {id:'global',label:'Global',lon:0,lat:18,height:22000000},
- {id:'chennai',label:'Chennai',lon:80.2707,lat:13.0827,height:22000},
+ {id:'chennai',label:'Chennai',lon:80.2707,lat:13.0827,height:10500},
+ {id:'street',label:'Chennai Street',lon:80.2707,lat:13.0827,height:1100},
  {id:'marina',label:'Marina + Bay',lon:80.2824,lat:13.0500,height:8500},
  {id:'port',label:'Chennai Port',lon:80.3000,lat:13.1050,height:7500},
  {id:'airport',label:'MAA Airport',lon:80.1693,lat:12.9941,height:8500},
@@ -203,7 +204,7 @@ export default function App(){
  useEffect(()=>{layersRef.current=layers;const v=viewerRef.current;if(!v)return;const altitude=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;entitiesRef.current.forEach(e=>{const k=e.properties?.kind?.getValue(v.clock.currentTime);if(k==='plane')e.show=layers.planes;else if(k==='ship')e.show=layers.ships;else if(k==='train'||k==='bus'||k==='vehicle')e.show=layers.ground&&altitude<35000;});roadsRef.current.forEach(e=>e.show=layers.roads);if(buildingsRef.current)buildingsRef.current.show=layers.buildings;v.scene.globe.showWaterEffect=layers.oceans;},[layers]);
  useEffect(()=>{clockRef.current=liveClock;const v=viewerRef.current;if(v)v.clock.shouldAnimate=liveClock;},[liveClock]);
  useEffect(()=>{const v=viewerRef.current;if(!v)return;const now=new Date();const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0)-330*60000+timeValue*3600000);v.clock.currentTime=Cesium.JulianDate.fromDate(d);v.clock.shouldAnimate=false;v.scene.globe.enableLighting=true;v.scene.requestRender();},[timeValue]);
- const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:-55),roll:0},duration:2.2});};
+ const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:p.height<3000?-22:-48),roll:0},duration:2.2});};
  const followVehicle=()=>{const v=viewerRef.current;const entity=entitiesRef.current.find(e=>e.id===selected?.id);if(v&&entity){v.trackedEntity=entity;setFollow(true);}};
  const toggle=k=>setLayers(x=>({...x,[k]:!x[k]}));
  const [clockSyncNote,setClockSyncNote]=useState('');
