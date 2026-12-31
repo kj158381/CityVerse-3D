@@ -200,3 +200,5 @@ html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
 .world-telemetry{top:105px}.map-credit{bottom:190px}
 @media(max-width:760px){.world-clock-slider{width:calc(100% - 18px);bottom:8px;padding:10px 11px}.clock-readout strong{font-size:17px}.clock-actions button{padding:7px 8px}.light-presets{gap:5px}.light-presets button{font-size:7px;padding:6px}.map-credit{display:none}.world-telemetry{top:92px}}
 @media(max-width:480px){.world-clock-slider{bottom:6px}.clock-actions{gap:4px}.clock-actions button{font-size:7px;padding:7px 6px}.light-presets button{flex:1 1 calc(50% - 5px)}.world-telemetry{bottom:270px;top:auto}}
+
+.city-mode-toggle{position:absolute;z-index:10;right:16px;top:165px;border:1px solid #49b9a8;border-radius:9px;background:rgba(7,35,42,.94);color:#82f1dc;padding:10px 12px;font:800 8px ui-monospace,monospace;letter-spacing:.8px;cursor:pointer;box-shadow:0 8px 25px #0005}.city-mode-toggle:hover{background:#15504d}@media(max-width:760px){.city-mode-toggle{top:155px;right:9px;padding:8px;font-size:7px}}
