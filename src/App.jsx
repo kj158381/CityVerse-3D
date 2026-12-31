@@ -239,7 +239,7 @@ setBuildingStatus(features.length?'OpenStreetMap · '+features.length+' mapped f
 };
 const scheduleBuildings=()=>{clearTimeout(buildingTimer);buildingTimer=setTimeout(loadMappedBuildings,1400);};
 if(!ionToken){v.camera.moveEnd.addEventListener(scheduleBuildings);buildingTimer=setTimeout(loadMappedBuildings,3200);}
-places.forEach(p=>v.entities.add({position:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,40),point:{pixelSize:9,color:Cesium.Color.fromCssColorString('#65e6d2'),outlineColor:Cesium.Color.WHITE,outlineWidth:1.5},label:{text:p.name,font:'12px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-18),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,90000)},properties:{placeName:p.name,type:p.type}}));
+places.forEach(p=>v.entities.add({position:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,40),point:{pixelSize:13,color:Cesium.Color.fromCssColorString('#f2c66d'),outlineColor:Cesium.Color.fromCssColorString('#102331'),outlineWidth:3},label:{text:p.name,font:'bold 13px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:4,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-21),scaleByDistance:new Cesium.NearFarScalar(1200,1.15,38000,.45),distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,42000)},properties:{placeName:p.name,type:p.type}}));
 const clickHandler=new Cesium.ScreenSpaceEventHandler(v.scene.canvas);
 clickHandler.setInputAction(movement=>{
   const hit=v.scene.pick(movement.position);
