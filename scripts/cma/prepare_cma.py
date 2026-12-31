@@ -122,7 +122,7 @@ def write_layer_tiles(name, frame, boundary, out, tile_size, records):
                 continue
             relpath = f"{name}/{tile_id}.geojson"
             clipped.to_crs(WGS84).to_file(out / relpath, driver="GeoJSON")
-            records.setdefault(tile_id, {"tile_id": tile_id, "layers": {}, "bounds_utm": [x, y, x + tile_size, y + tile_size]})
+            bounds_wgs84 = gpd.GeoSeries([tile_geom], crs=UTM).to_crs(WGS84).total_bounds.tolist()\n            records.setdefault(tile_id, {"tile_id": tile_id, "layers": {}, "bounds_utm": [x, y, x + tile_size, y + tile_size], "bounds_wgs84": bounds_wgs84})
             records[tile_id]["layers"][name] = {"file": relpath, "features": int(len(clipped))}
             total += len(clipped)
     return total
