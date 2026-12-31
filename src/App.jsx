@@ -289,6 +289,7 @@ export default function App(){
   // The response status controls the label: live, stale, estimated, or unavailable.
   const refreshTraffic=async()=>{
    if(!mapplsKey){setTrafficStatus('Mappls World key missing · traffic feed not connected');return;}
+   if(mapplsKey.startsWith('msk_')){setTrafficStatus('Mappls secret key detected · move it to a server environment before enabling traffic');return;}
    try{
     const url='https://api.mappls.world/v1/live/traffic/flow?bbox=80.10,12.75,80.42,13.22&limit=500';
     const response=await fetch(url,{headers:{'X-Mappls-Key':mapplsKey},mode:'cors'});
