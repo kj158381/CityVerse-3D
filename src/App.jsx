@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as Cesium from 'cesium';
+import StageOnePanel from './StageOnePanel';
 
 const CHENNAI={lon:80.2707,lat:13.0827};
 const PRESETS=[
@@ -349,6 +350,7 @@ export default function App(){
  return <main className="world-app">
   <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
   <section className="world-map"><div ref={mapRef} className="world-canvas"/>
+   <StageOnePanel/>
    <div className="world-presets"><div className="hud-label">CAMERA DESTINATIONS</div><div className="preset-scroll">{PRESETS.map(p=><button key={p.id} onClick={()=>flyTo(p)} className={cameraName===p.label.toUpperCase()?'active':''}><Icon name={p.id==='global'?'globe':'pin'}/>{p.label}</button>)}<button onClick={enterOrbitView}>3D ORBIT</button><button onClick={enterStreetView}>STREET VIEW</button></div></div>
    <div className="world-layers"><div className="hud-label"><Icon name="layers"/> LIVE LAYERS</div>{layerRows.map(([k,n,d])=><button key={k} className="layer-row" onClick={()=>toggle(k)}><span><b>{n}</b><small>{d}</small></span><i className={layers[k]?'on':''}/></button>)}</div>
    <div className="world-telemetry"><div className="hud-label">WORLD TELEMETRY</div><div className="telemetry-grid"><div><Icon name="plane"/><b>{counts.planes}</b><small>AIRCRAFT</small></div><div><Icon name="ship"/><b>{counts.ships}</b><small>SHIPS</small></div><div><Icon name="train"/><b>{counts.ground}</b><small>GROUND</small></div></div><p>{feed}</p><p>{terrainStatus}</p><p className="building-diagnostic">{buildingStatus}</p><p className="building-diagnostic">{trafficStatus}</p><p>CAMERA ALTITUDE · {(height/1000).toFixed(1)} KM</p></div>
