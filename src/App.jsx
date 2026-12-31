@@ -30,6 +30,18 @@ const SHIP_LANES=[
 ];
 const COLORS={plane:'#77d7ff',ship:'#f2bd72',train:'#6ee7c5',bus:'#ff9d73',car:'#e9f1f5'};
 const makeId=(kind,n)=>kind+'-'+n;
+function getSolarElevation(date,lat=13.0827,lon=80.2707){
+ const rad=Math.PI/180;
+ const start=Date.UTC(date.getUTCFullYear(),0,0);
+ const day=Math.floor((Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-start)/86400000);
+ const hour=date.getUTCHours()+date.getUTCMinutes()/60+date.getUTCSeconds()/3600;
+ const gamma=2*Math.PI/365*(day-1+(hour-12)/24);
+ const decl=.006918-.399912*Math.cos(gamma)+.070257*Math.sin(gamma)-.006758*Math.cos(2*gamma)+.000907*Math.sin(2*gamma)-.002697*Math.cos(3*gamma)+.00148*Math.sin(3*gamma);
+ const eq=229.18*(.000075+.001868*Math.cos(gamma)-.032077*Math.sin(gamma)-.014615*Math.cos(2*gamma)-.040849*Math.sin(2*gamma));
+ const solarMinutes=hour*60+eq+4*lon;
+ const ha=(solarMinutes/4-180)*rad,phi=lat*rad;
+ return Math.asin(Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(ha))/rad;
+}
 function makePathPosition(route,height,start,span,phase=0){
  const property=new Cesium.SampledPositionProperty();
  const points=route.map(p=>({lon:p[0],lat:p[1]}));
@@ -114,8 +126,9 @@ export default function App(){
   viewerRef.current=viewer;
   viewer.scene.globe.enableLighting=true;
   viewer.scene.globe.showWaterEffect=true;
-  viewer.shadows=true;
-  viewer.terrainShadows=Cesium.ShadowMode.ENABLED;
+  viewer.scene.shadowMap.enabled=true;
+  viewer.scene.globe.shadows=Cesium.ShadowMode.ENABLED;
+  viewer.scene.globe.terrainShadows=Cesium.ShadowMode.ENABLED;
   viewer.scene.skyAtmosphere.show=true;
   viewer.scene.fog.enabled=true;
   viewer.scene.globe.depthTestAgainstTerrain=true;
@@ -126,7 +139,7 @@ export default function App(){
   viewer.clock.shouldAnimate=true;
   const handler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   handler.setInputAction(m=>{const hit=viewer.scene.pick(m.position);const entity=hit?.id;if(entity?.properties?.kind){const p=entity.properties;setSelected({id:entity.id,name:p.name?.getValue(viewer.clock.currentTime)||entity.name,kind:p.kind?.getValue(viewer.clock.currentTime),speed:p.speed?.getValue(viewer.clock.currentTime),altitude:p.altitude?.getValue(viewer.clock.currentTime),route:p.route?.getValue(viewer.clock.currentTime),source:p.source?.getValue(viewer.clock.currentTime)});setFollow(false);viewer.trackedEntity=undefined;}},Cesium.ScreenSpaceEventType.LEFT_CLICK);
-  const tick=()=>{if(disposed)return;const date=Cesium.JulianDate.toDate(viewer.clock.currentTime);setClockLabel(date.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'}));setUtcLabel(date.toISOString().slice(11,19));const hour=date.getHours()+date.getMinutes()/60;const nightFactor=Cesium.Math.clamp((18-hour)/12,0,1);viewer.scene.skyAtmosphere.hueShift=Cesium.Math.lerp(0,-.12,nightFactor);viewer.scene.skyAtmosphere.saturationShift=Cesium.Math.lerp(0,.18,nightFactor);viewer.scene.skyAtmosphere.brightnessShift=Cesium.Math.lerp(0,-.35,nightFactor);if(googleTileset?.customShader){try{googleTileset.customShader.setUniform('u_night',nightFactor);}catch{}}setHeight(Math.round(Cesium.Cartographic.fromCartesian(viewer.camera.positionWC).height));raf=requestAnimationFrame(tick)};
+  const tick=()=>{if(disposed)return;const date=Cesium.JulianDate.toDate(viewer.clock.currentTime);setClockLabel(date.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'}));setUtcLabel(date.toISOString().slice(11,19));const elevation=getSolarElevation(date);const nightFactor=Cesium.Math.clamp((6-elevation)/18,0,1);viewer.scene.skyAtmosphere.hueShift=Cesium.Math.lerp(0,-.12,nightFactor);viewer.scene.skyAtmosphere.saturationShift=Cesium.Math.lerp(0,.18,nightFactor);viewer.scene.skyAtmosphere.brightnessShift=Cesium.Math.lerp(0,-.35,nightFactor);if(googleTileset?.customShader){try{googleTileset.customShader.setUniform('u_night',nightFactor);}catch{}}setHeight(Math.round(Cesium.Cartographic.fromCartesian(viewer.camera.positionWC).height));raf=requestAnimationFrame(tick)};
   tick();
   const preset=PRESETS[1];viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(preset.lon,preset.lat,preset.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(-58),roll:0},duration:0});
   const addSimulation=()=>{
