@@ -37,7 +37,7 @@ function makePathPosition(route,height,start,span,phase=0){
  for(let i=0;i<=total*12;i++){
   const t=i/(total*12),segment=Math.min(total-1,Math.floor(t*total)),f=t*total-segment,a=points[segment],b=points[segment+1];
   const lon=a.lon+(b.lon-a.lon)*f,lat=a.lat+(b.lat-a.lat)*f;
-  const time=Cesium.JulianDate.addSeconds(start,(t*span+phase)%span,new Cesium.JulianDate());
+  const time=Cesium.JulianDate.addSeconds(start,t*span,new Cesium.JulianDate());
   property.addSample(time,Cesium.Cartesian3.fromDegrees(lon,lat,height));
  }
  property.setInterpolationOptions({interpolationDegree:1,interpolationAlgorithm:Cesium.LinearApproximation});
