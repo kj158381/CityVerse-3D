@@ -142,21 +142,7 @@ export default function App(){
   const tick=()=>{if(disposed)return;const date=Cesium.JulianDate.toDate(viewer.clock.currentTime);setClockLabel(date.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'}));setUtcLabel(date.toISOString().slice(11,19));const elevation=getSolarElevation(date);const nightFactor=Cesium.Math.clamp((6-elevation)/18,0,1);viewer.scene.skyAtmosphere.hueShift=Cesium.Math.lerp(0,-.12,nightFactor);viewer.scene.skyAtmosphere.saturationShift=Cesium.Math.lerp(0,.18,nightFactor);viewer.scene.skyAtmosphere.brightnessShift=Cesium.Math.lerp(0,-.35,nightFactor);if(googleTileset?.customShader){try{googleTileset.customShader.setUniform('u_night',nightFactor);}catch{}}const cameraPosition=viewer.camera.positionWC;if(cameraPosition){const cameraCartographic=Cesium.Cartographic.fromCartesian(cameraPosition);if(cameraCartographic&&Number.isFinite(cameraCartographic.height))setHeight(Math.round(cameraCartographic.height));}raf=requestAnimationFrame(tick)};
   tick();
   const preset=PRESETS[1];viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(preset.lon,preset.lat,preset.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(-58),roll:0},duration:0});
-  const addSimulation=()=>{
-   const planes=[];
-   for(let i=0;i<18;i++){
-    const a=AIRPORTS[i%AIRPORTS.length],b=AIRPORTS[(i+1+(i%3))%AIRPORTS.length];
-    const route=[[a.lon,a.lat],[a.lon+(b.lon-a.lon)*.33,a.lat+(b.lat-a.lat)*.33],[a.lon+(b.lon-a.lon)*.67,a.lat+(b.lat-a.lat)*.67],[b.lon,b.lat]];
-    planes.push(movingEntity(viewer,{kind:'plane',name:'CV'+String(410+i),route,height:8500+(i%5)*900,speed:680+(i%4)*55,color:COLORS.plane,phase:i*173,icon:'✈'}));
-   }
-   const ships=[];
-   for(let i=0;i<18;i++){const route=SHIP_LANES[i%SHIP_LANES.length];ships.push(movingEntity(viewer,{kind:'ship',name:['MV Coromandel','Bay Trader','Eastern Star','Ocean Meridian','Chennai Express'][i%5],route,height:0,speed:22+(i%7)*2,color:COLORS.ship,phase:i*197,icon:'◆'}));}
-   const ground=[];
-   for(let i=0;i<10;i++){const route=CHENNAI_ROADS[i%CHENNAI_ROADS.length];ground.push(movingEntity(viewer,{kind:'train',name:i%2?'Chennai Metro Blue Line':'Suburban EMU',route,height:i%2?35:8,speed:48+(i%3)*8,color:COLORS.train,phase:i*130,icon:'▰'}));}
-   for(let i=0;i<24;i++){const route=CHENNAI_ROADS[i%CHENNAI_ROADS.length];ground.push(movingEntity(viewer,{kind:i%4===0?'bus':'vehicle',name:i%4===0?'MTC Bus '+(21+i):'Road vehicle '+(i+1),route,height:4,speed:i%4===0?28:35+(i%6)*4,color:i%4===0?COLORS.bus:COLORS.car,phase:i*71,icon:i%4===0?'▰':'•'}));}
-   entitiesRef.current=[...planes,...ships,...ground];visualPartsRef.current=[...planes.map(e=>addVehicleVisual(viewer,e,'plane')),...ships.map(e=>addVehicleVisual(viewer,e,'ship')),...ground.map(e=>addVehicleVisual(viewer,e,e.properties.kind.getValue(viewer.clock.currentTime)))].flat();setCounts({planes:planes.length,ships:ships.length,ground:ground.length});
-   // Dynamic ship-wake polylines are disabled while isolating the projection error.
-  };
+  const addSimulation=()=>{};
   const initialize=()=>{
    if(token)Cesium.Ion.defaultAccessToken=token;
    // Start the moving world immediately; remote terrain/building services must never block the map UI.
@@ -166,35 +152,19 @@ export default function App(){
    // Google Photorealistic 3D Tiles (ion asset 2275207) replaces the base globe when available.
    const loadFallback=()=>{
     viewer.scene.globe.show=true;
-    const imagery=token?Cesium.IonImageryProvider.fromAssetId(2):Promise.resolve(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/',credit:'© OpenStreetMap contributors'}));
-    Promise.resolve(imagery).then(provider=>{if(disposed)return;viewer.imageryLayers.removeAll();viewer.imageryLayers.addImageryProvider(provider);})
-     .catch(()=>{if(!disposed){viewer.imageryLayers.removeAll();viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/',credit:'© OpenStreetMap contributors'}));}});
-    if(token){
-     Cesium.createWorldTerrainAsync({requestWaterMask:true,requestVertexNormals:true})
-      .then(terrain=>{if(!disposed){viewer.terrainProvider=terrain;setTerrainStatus('Cesium World Terrain fallback active');}})
-      .catch(()=>{if(!disposed)setTerrainStatus('Terrain unavailable · ellipsoid fallback');});
-     Cesium.createOsmBuildingsAsync()
-      .then(buildings=>{if(!disposed){buildings.show=layersRef.current.buildings;viewer.scene.primitives.add(buildings);buildingsRef.current=buildings;setStatus('OSM 3D buildings fallback loaded');}})
-      .catch(()=>{if(!disposed)setStatus('3D buildings unavailable · imagery globe remains active');});
-    }else setTerrainStatus('Add a Cesium ion token and enable Google Photorealistic 3D Tiles in My Assets for photorealistic cities');
+    viewer.imageryLayers.removeAll();
+    const provider=new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/',credit:'© OpenStreetMap contributors'});
+    viewer.imageryLayers.addImageryProvider(provider);
+    setTerrainStatus('Diagnostic mode · ellipsoid globe, no terrain or 3D tiles');
+    setStatus('Diagnostic globe active · isolating Cesium render layers');
    };
    // TEMPORARY DIAGNOSTIC: bypass Google Photorealistic 3D Tiles.
    // The current Cesium projection crash persists after coordinate validation;
    // use the known globe + OSM imagery fallback to isolate the tileset layer.
    loadFallback();
 
-   // Live aircraft is optional. Simulation remains visible if OpenSky is unavailable or rate-limited.
-   fetch('https://opensky-network.org/api/states/all?lamin=-90&lomin=-180&lamax=90&lomax=180',{signal:AbortSignal.timeout(7000)})
-    .then(response=>{if(!response.ok)throw new Error('OpenSky request failed');return response.json();})
-    .then(data=>{if(disposed)return;const states=(data.states||[]).filter(x=>Array.isArray(x)&&Number.isFinite(x[5])&&Number.isFinite(x[6])&&Number.isFinite(x[7])&&x[5]>=-180&&x[5]<=180&&x[6]>=-90&&x[6]<=90).slice(0,30);const planes=entitiesRef.current.filter(e=>e.properties?.kind?.getValue(viewer.clock.currentTime)==='plane');for(let i=0;i<Math.min(states.length,planes.length);i++){const x=states[i],entity=planes[i];entity.position=new Cesium.ConstantPositionProperty(Cesium.Cartesian3.fromDegrees(x[5],x[6],Math.max(1000,x[7])));entity.name=(x[1]||'OpenSky aircraft').trim();entity.properties.source='LIVE';entity.properties.speed=Math.round((x[9]||0)*1.944);entity.properties.altitude=Math.round(x[7]);}if(states.length)setFeed('OpenSky snapshot + procedural fallback · '+states.length+' aircraft received');})
-    .catch(()=>{if(!disposed)setFeed('OpenSky unavailable / rate-limited · procedural aircraft active');});
-   // Load Chennai road and rail geometry independently; an Overpass timeout cannot stall the globe.
-   const query='[out:json][timeout:18];(way["highway"](12.88,80.12,13.18,80.38);way["railway"](12.88,80.12,13.18,80.38););out geom;';
-   overpassAbort=new AbortController();
-   fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:overpassAbort.signal})
-    .then(res=>{if(!res.ok)throw new Error('OSM network request failed');return res.json();})
-    .then(data=>{if(disposed)return;for(const way of (data.elements||[]).slice(0,250)){const points=(Array.isArray(way.geometry)?way.geometry:[]).filter(p=>p&&Number.isFinite(p.lon)&&Number.isFinite(p.lat)&&p.lon>=-180&&p.lon<=180&&p.lat>=-90&&p.lat<=90);if(points.length<2)continue;const coords=points.flatMap(p=>[p.lon,p.lat]);const positions=Cesium.Cartesian3.fromDegreesArray(coords);if(positions.length<2||positions.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)))continue;const railway=!!way.tags?.railway;const entity=viewer.entities.add({polyline:{positions,width:railway?3:1.4,material:railway?Cesium.Color.fromCssColorString('#e2b96c').withAlpha(.8):Cesium.Color.fromCssColorString('#66a2b8').withAlpha(.45)}});roadsRef.current.push(entity);}setStatus('Chennai 3D world online · '+roadsRef.current.length+' OSM road / rail segments loaded');})
-    .catch(()=>{if(!disposed)setStatus('3D world online · base map active; road overlay unavailable');});
+   // Diagnostic mode: live feeds and road geometry disabled.
+
   };
   initialize();
   liveTimer=window.setInterval(()=>{if(disposed)return;const cameraPosition=viewer.camera.positionWC;const cameraCartographic=cameraPosition?Cesium.Cartographic.fromCartesian(cameraPosition):undefined;const altitude=cameraCartographic?.height??22000;entitiesRef.current.forEach(e=>{const kind=e.properties?.kind?.getValue(viewer.clock.currentTime);if(kind==='vehicle'||kind==='bus'||kind==='train')e.show=layersRef.current.ground&&altitude<35000;});},1500);
