@@ -5,3 +5,63 @@
 .place-search{width:100%;border:1px solid #294555;background:#0c1e2b;color:#e8f0f5;padding:9px 10px;font:9px 'DM Sans',sans-serif;outline:none;margin:-2px 0 5px}
 .place-search::placeholder{color:#708997}
 .place-search:focus{border-color:#4dcbb9}
+
+/* CityVerse 3D experience refresh */
+:root{color-scheme:dark}
+body{background:#06101b}
+.topbar{height:72px;background:rgba(5,16,28,.96);backdrop-filter:blur(18px);border-color:rgba(105,160,177,.18);padding:0 28px}
+.mark{transform:none;border-radius:11px;background:linear-gradient(145deg,#103a43,#0b202d);box-shadow:0 0 24px #39d6bd24}
+.brand b{letter-spacing:2.5px}
+.location{font-size:9px}
+.workspace{background:#071521}
+.sidebar{width:360px;padding:26px 24px 18px;background:linear-gradient(180deg,#0b1a28 0%,#081521 100%);border-color:rgba(105,160,177,.18)}
+.sidebar h1{font-size:38px;line-height:1.08;letter-spacing:-2px}
+.sidebar h1 em{background:linear-gradient(90deg,#67e5d1,#8fc9f4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.intro{font-size:12px;line-height:1.75;color:#a1b5c2}
+.weather{border-radius:14px;border-color:#294858;background:radial-gradient(circle at 90% 0%,#1a4a56 0,transparent 52%),linear-gradient(145deg,#102a3a,#0a1c2a);box-shadow:0 12px 30px #0002}
+.weather-top strong{font-size:29px}
+.section{letter-spacing:1.6px}
+.layer{padding:10px 0}
+.layer b{font-size:11px}
+.switch{width:34px;height:19px}
+.switch i{width:13px;height:13px}
+.switch.active i{transform:translateX(14px)}
+.building-note{border-radius:9px;background:#0c202d;border-color:#284553;font-size:9px;padding:10px}
+.place-search{border-radius:9px;padding:11px 12px;font-size:11px}
+.places button{padding:10px 7px;border-radius:8px}
+.places button b{font-size:10px}
+.places button:hover,.places button.chosen{background:linear-gradient(90deg,#153443,#102636)}
+.review-hint{font-size:9px;line-height:1.55;color:#7895a5;margin:-3px 0 8px}
+.mapstage{background:#0a1b28}
+.cesiummap{background:radial-gradient(ellipse at 50% 50%,#173d4b,#091a27 75%)}
+.maptop{top:18px;left:18px}
+.maptop span,.controls button{border-radius:9px;background:rgba(5,18,29,.88);border-color:#426273;backdrop-filter:blur(14px);box-shadow:0 8px 25px #0003}
+.controls{top:18px;right:18px}
+.controls button{min-width:38px;font-size:10px}
+.controls button:first-child{padding:10px 13px}
+.legend,.coords{border-radius:8px;background:rgba(5,18,29,.88);backdrop-filter:blur(12px)}
+.selected{width:min(300px,calc(100% - 36px));right:18px;top:72px;border-radius:14px;background:rgba(7,24,37,.96);border-color:#3c7180;box-shadow:0 20px 55px #0007;backdrop-filter:blur(18px);padding:18px}
+.selected b{font-size:16px;padding-right:16px}
+.selected p{font-size:10px;line-height:1.65;color:#a5bac5;margin:2px 0}
+.selected a{font-size:9px;line-height:1.5;color:#6ce2d0;text-decoration:none;border-top:1px solid #294553;padding-top:10px}
+.selected a:hover{text-decoration:underline}
+.selected span{line-height:1.5}
+.disclaimer{font-size:8px;line-height:1.5;background:rgba(5,17,28,.86);padding:8px 12px}
+.foot{padding-top:18px;color:#648292}
+@media(max-width:800px){.sidebar{width:320px}.topbar{padding:0 16px}}
+@media(max-width:580px){
+ .topbar{height:60px;padding:0 13px}
+ .brand b{font-size:14px}
+ .sidebar{max-height:36%;padding:11px 14px 9px}
+ .sidebar .eyebrow{font-size:8px}
+ .sidebar h1{font-size:24px}
+ .weather-top strong{font-size:20px}
+ .weather-top small{font-size:8px}
+ .stats b{font-size:10px}
+ .maptop{top:9px;left:9px}
+ .controls{top:9px;right:9px}
+ .selected{top:49px;right:9px;padding:13px;width:min(270px,calc(100% - 18px))}
+ .selected p{font-size:9px}
+ .legend{bottom:calc(36% + 10px);left:9px}
+ .coords{bottom:calc(36% + 10px);right:9px}
+}
