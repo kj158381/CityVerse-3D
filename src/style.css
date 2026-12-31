@@ -145,3 +145,36 @@ body{background:#06101b}
 /* Camera control availability */
 .controls button:disabled{opacity:.48;cursor:not-allowed;transform:none;filter:saturate(.55)}
 .controls button:disabled:hover{border-color:#426273;color:#c4d6df;background:rgba(5,18,29,.88)}
+
+/* WORLD LIVE — Cesium global operations interface */
+html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
+.world-app{height:100dvh;width:100vw;display:flex;flex-direction:column;background:#06111d;color:#eaf5fa;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+.world-header{height:66px;flex:0 0 66px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 22px;background:rgba(5,15,26,.96);border-bottom:1px solid #234052;z-index:5}
+.world-brand{display:flex;align-items:center;gap:11px;min-width:260px}
+.world-logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#66e8d0;background:linear-gradient(145deg,#164b55,#102335);border:1px solid #3d8d8b}
+.world-brand b{display:block;font-size:15px;letter-spacing:2.5px;font-weight:850}.world-brand b span{color:#68e5d0;margin-left:5px}.world-brand small{display:block;margin-top:3px;color:#7797a7;font-size:8px;letter-spacing:1.2px}
+.world-status{font:10px ui-monospace,monospace;color:#9eb7c5;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world-status i{width:7px;height:7px;flex:none;border-radius:50%;background:#55e2b6;box-shadow:0 0 12px #55e2b6}
+.world-time{display:flex;align-items:center;gap:9px;color:#b4c8d2;font:10px ui-monospace,monospace;white-space:nowrap}
+.world-time button{border:1px solid #28685f;background:#0b2a2b;color:#6fe5c8;border-radius:20px;padding:7px 10px;font:700 8px ui-monospace,monospace;cursor:pointer}
+.world-map{position:relative;flex:1;min-height:0;overflow:hidden;background:#081a29}
+.world-canvas{position:absolute;inset:0}.cesium-viewer,.cesium-viewer-cesiumWidgetContainer,.cesium-widget,.cesium-widget canvas{width:100%;height:100%}.cesium-viewer-bottom{display:none}
+.world-presets,.world-layers,.world-telemetry,.world-clock-slider,.entity-card{position:absolute;z-index:4;background:rgba(5,17,29,.88);border:1px solid rgba(105,163,177,.32);box-shadow:0 14px 38px #0005;backdrop-filter:blur(16px);border-radius:13px}
+.world-presets{top:16px;left:16px;right:16px;padding:10px 12px;max-width:calc(100% - 32px)}
+.hud-label{display:flex;align-items:center;gap:7px;color:#67ddcf;font:700 8px ui-monospace,monospace;letter-spacing:1.5px;margin-bottom:8px}
+.preset-scroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#3b6b78 transparent;padding-bottom:2px}
+.preset-scroll button{display:flex;align-items:center;gap:7px;flex:none;border:1px solid #294858;border-radius:8px;background:#102636;color:#c5d7df;padding:8px 10px;font:600 9px ui-monospace,monospace;cursor:pointer;transition:.18s}
+.preset-scroll button:hover,.preset-scroll button.active{color:#7cf0db;border-color:#4ab9aa;background:#123a40}
+.world-layers{left:16px;top:105px;width:232px;padding:13px}
+.layer-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;background:none;border:0;border-bottom:1px solid #1e3441;color:#dce9ee;text-align:left;cursor:pointer}
+.layer-row:last-child{border-bottom:0;padding-bottom:1px}.layer-row span{display:flex;flex-direction:column;gap:3px}.layer-row b{font-size:10px}.layer-row small{font-size:8px;color:#7895a5;line-height:1.35}
+.layer-row i{width:27px;height:15px;border-radius:10px;border:1px solid #415765;background:#1a2a36;position:relative;flex:none}.layer-row i:after{content:"";position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#8296a0;transition:.18s}.layer-row i.on{background:#15574f;border-color:#4cc6ae}.layer-row i.on:after{left:14px;background:#79efda}
+.world-telemetry{right:16px;top:105px;width:230px;padding:13px}
+.telemetry-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.telemetry-grid div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 3px;border-radius:8px;background:#102738;color:#75dccc}.telemetry-grid b{font-size:16px;color:#f2f7f9}.telemetry-grid small{font:7px ui-monospace,monospace;color:#87a1af;letter-spacing:.6px}
+.world-telemetry p{font:8px/1.5 ui-monospace,monospace;color:#8ba8b5;margin:9px 0 0;overflow-wrap:anywhere}
+.world-clock-slider{left:16px;bottom:34px;width:260px;padding:12px 14px}.world-clock-slider>div:first-child{display:flex;justify-content:space-between;gap:10px;font:8px ui-monospace,monospace;color:#8da9b7}.world-clock-slider>div b{color:#6de5cf}
+.world-clock-slider input{width:100%;margin:13px 0 5px;accent-color:#57d8c4}.time-marks{display:flex;justify-content:space-between;color:#617f8e;font:7px ui-monospace,monospace}
+.entity-card{right:16px;bottom:34px;width:280px;padding:16px}.card-close{position:absolute;right:9px;top:7px;border:0;background:none;color:#9db4bf;font-size:22px;cursor:pointer}.entity-card h3{font-size:16px;margin:4px 0;color:#f1f7fa}.entity-kind{font:8px ui-monospace,monospace;color:#78dcca;letter-spacing:1px}.entity-data{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:13px 0}.entity-data div{display:flex;flex-direction:column;gap:5px;padding:9px;background:#102738;border-radius:8px}.entity-data small{font:7px ui-monospace,monospace;color:#7796a5}.entity-data b{font-size:10px;color:#dceaf0}.follow-button{width:100%;border:1px solid #3a9c8b;border-radius:8px;background:#10443f;color:#7cf0da;padding:10px;font:700 9px ui-monospace,monospace;letter-spacing:1px;cursor:pointer}
+.map-credit{position:absolute;bottom:8px;right:12px;z-index:3;color:#a2bac5;background:#071724bd;padding:6px 8px;border-radius:6px;font:7px ui-monospace,monospace;letter-spacing:.5px}
+@media(max-width:760px){.world-header{height:58px;flex-basis:58px;padding:0 12px}.world-brand{min-width:0}.world-brand small{display:none}.world-status{display:none}.world-time{font-size:8px}.world-presets{top:9px;left:9px;right:9px}.world-layers{top:92px;left:9px;width:190px;padding:10px}.world-telemetry{top:92px;right:9px;width:175px;padding:10px}.world-telemetry p{font-size:7px}.layer-row{padding:7px 0}.layer-row small{max-width:125px}.world-clock-slider{left:9px;bottom:26px;width:220px}.entity-card{right:9px;bottom:26px;width:min(270px,calc(100% - 18px))}.map-credit{display:none}}
+@media(max-width:480px){.world-telemetry{top:auto;bottom:165px;right:9px;width:160px}.world-layers{top:94px;width:170px}.world-clock-slider{bottom:24px;width:calc(100% - 18px)}.entity-card{bottom:110px;left:9px;right:9px;width:auto}.world-time button{padding:6px}.world-brand b{font-size:13px}}
