@@ -178,17 +178,11 @@ export default function App(){
       .catch(()=>{if(!disposed)setStatus('3D buildings unavailable · imagery globe remains active');});
     }else setTerrainStatus('Add a Cesium ion token and enable Google Photorealistic 3D Tiles in My Assets for photorealistic cities');
    };
-   if(token){
-    Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:8,maximumNumberOfLoadedTiles:1200,dynamicScreenSpaceError:true})
-     .then(tileset=>{
-      if(disposed){tileset.destroy();return;}
-      googleTileset=tileset;tileset.show=layersRef.current.buildings;try{tileset.customShader=new Cesium.CustomShader({lightingModel:Cesium.LightingModel.PBR,uniforms:{u_night:{type:Cesium.UniformType.FLOAT,value:0}},fragmentShaderText:'void fragment(inout czm_modelMaterial material) { material.emissive += vec3(0.055, 0.031, 0.012) * u_night; }'});}catch(error){console.warn('Night emissive shader unavailable',error);}viewer.scene.primitives.add(tileset);
-      viewer.scene.globe.show=false;viewer.imageryLayers.removeAll();buildingsRef.current=tileset;
-      setTerrainStatus('Google Photorealistic 3D Tiles · streaming');
-      setStatus('Photorealistic 3D world online · zoom into Chennai for city detail');
-     })
-     .catch(error=>{if(!disposed){setStatus('Google 3D Tiles unavailable · loading OSM fallback');setTerrainStatus('Check ion asset 2275207 is in My Assets and token has assets:read');loadFallback();}});
-   }else loadFallback();
+   // TEMPORARY DIAGNOSTIC: bypass Google Photorealistic 3D Tiles.
+   // The current Cesium projection crash persists after coordinate validation;
+   // use the known globe + OSM imagery fallback to isolate the tileset layer.
+   loadFallback();
+
    // Live aircraft is optional. Simulation remains visible if OpenSky is unavailable or rate-limited.
    fetch('https://opensky-network.org/api/states/all?lamin=-90&lomin=-180&lamax=90&lomax=180',{signal:AbortSignal.timeout(7000)})
     .then(response=>{if(!response.ok)throw new Error('OpenSky request failed');return response.json();})
