@@ -8,7 +8,7 @@ The pipeline requires the **official expanded CMA boundary polygon** as `data/so
 
 ## Inputs
 
-1. `data/source/tamil-nadu-latest.osm.pbf` — current Tamil Nadu extract from [Geofabrik](https://download.geofabrik.de/asia/india/tamil-nadu.html).
+1. `data/source/india-latest.osm.pbf` — current India extract from [Geofabrik](https://download.geofabrik.de/asia/india/tamil-nadu.html).
 2. `data/source/cma_boundary.geojson` — authoritative expanded CMA boundary, with a defined CRS.
 
 Do not commit the PBF, boundary source or generated tiles to Git unless their size and repository policy permit it. Generated data is written to `public/data/cma/`.
@@ -28,7 +28,7 @@ New-Item -ItemType Directory -Force data/source | Out-Null
 Download the Tamil Nadu PBF into `data/source/` and save the official expanded boundary as `data/source/cma_boundary.geojson`. Then run:
 
 ```powershell
-python scripts/cma/prepare_cma.py --pbf data/source/tamil-nadu-latest.osm.pbf --boundary data/source/cma_boundary.geojson --out public/data/cma --tile-size-m 2000
+python scripts/cma/prepare_cma.py --pbf data/source/india-latest.osm.pbf --boundary data/source/cma_boundary.geojson --out public/data/cma --tile-size-m 2000
 ```
 
 ## Output
