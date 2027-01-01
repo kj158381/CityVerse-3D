@@ -37,9 +37,11 @@ function createCity(scene){
  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){if((i+j)%3===0){for(let k=0;k<7;k++){const s=new THREE.Mesh(crossGeo,white);s.rotation.x=-Math.PI/2;s.position.set(i*GRID-5+k*1.6,-.37,j*GRID+7.1);root.add(s)}}}
  // Ocean, shore strip and animated wave mesh.
  const shore=new THREE.Mesh(new THREE.PlaneGeometry(1900,18),mat(0xc9bfa5,.92));shore.rotation.x=-Math.PI/2;shore.position.set(0,-.3,-610);root.add(shore);
- const waterGeo=new THREE.PlaneGeometry(1900,650,190,65),waterMat=new THREE.MeshPhysicalMaterial({color:0x087d9d,metalness:.15,roughness:.12,clearcoat:1,clearcoatRoughness:.08,transparent:true,opacity:.88});
+ const waterGeo=new THREE.PlaneGeometry(1900,650,190,65),waterMat=new THREE.MeshPhysicalMaterial({color:0x087d9d,metalness:.15,roughness:.08,clearcoat:1,clearcoatRoughness:.04,transparent:true,opacity:.92});
  const reflector=new Reflector(new THREE.PlaneGeometry(1900,650),{clipBias:.002,textureWidth:1024,textureHeight:1024,color:0x8aaab4});reflector.rotation.x=-Math.PI/2;reflector.position.set(0,-.46,-940);reflector.material.transparent=true;reflector.material.opacity=.16;root.add(reflector);
  const water=new THREE.Mesh(waterGeo,waterMat);water.rotation.x=-Math.PI/2;water.position.set(0,-.42,-940);root.add(water);const waterBase=waterGeo.attributes.position.array.slice();
+ const foamTexture=makeTexture(256,(ctx,size)=>{ctx.fillStyle='#087d9d';ctx.fillRect(0,0,size,size);ctx.strokeStyle='rgba(215,245,242,.72)';ctx.lineWidth=2;for(let i=0;i<34;i++){ctx.beginPath();const y=rand(i+3101)*size;ctx.moveTo(0,y);for(let x=0;x<size;x+=12)ctx.lineTo(x,y+Math.sin(x*.075+i)*4+rand(i+x)*3);ctx.stroke()}});
+ foamTexture.repeat.set(8,4);const foamMat=new THREE.MeshBasicMaterial({map:foamTexture,transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending});const foam=new THREE.Mesh(new THREE.PlaneGeometry(1900,650),foamMat);foam.rotation.x=-Math.PI/2;foam.position.set(0,-.38,-940);root.add(foam);
  // Building massing: varied Chennai-style low-rise blocks, apartments and glass towers.
  const palette=[0xc7bda9,0xb7b7ad,0xd0c8b8,0x9eb0b4,0x879ba1,0xe0d9c9,0xa88f79,0x718994];
  const buildingMats=palette.map((c,i)=>new THREE.MeshStandardMaterial({map:facadeTexture,color:c,roughness:i===4?.28:.78,metalness:i===4?.2:.02}));
@@ -124,7 +126,7 @@ function createCity(scene){
   group.userData.speed=3+rand(i+1601)*5;group.userData.phase=rand(i+1701)*Math.PI*2;
   root.add(group);clouds.push(group);
  }
- return {root,windows,buildingCount,trees:treeCount,waterGeo,waterBase,traffic,reflector,clouds};
+ return {root,windows,buildingCount,trees:treeCount,waterGeo,waterBase,traffic,reflector,clouds,foamTexture};
 }
 export default function ProceduralCity({onBack,timeOfDay=12}){
  const host=useRef(null),api=useRef(null),[cameraMode,setCameraMode]=useState('orbit');
@@ -150,14 +152,14 @@ export default function ProceduralCity({onBack,timeOfDay=12}){
   api.current={sun,hemi,renderer,composer,camera,controls,city,shafts};
   const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);composer.setSize(w,h)};const observer=new ResizeObserver(resize);observer.observe(el);resize();
   let raf=0,last=0;const animate=now=>{raf=requestAnimationFrame(animate);const t=((timeOfDay%24)+24)%24,day=Math.max(0,Math.sin((t-6)/12*Math.PI));controls.update();sun.intensity=.12+day*3.1;hemi.intensity=.35+day*1.5;city.windows.material.emissiveIntensity=THREE.MathUtils.clamp((.55-day)*2.2,0,1.7);
-   const pos=city.waterGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=city.waterBase[i*3],y=city.waterBase[i*3+1];pos.setZ(i,city.waterBase[i*3+2]+Math.sin(x*.018+now*.0008)*1.1+Math.cos(y*.035+now*.0011)*.55)}pos.needsUpdate=true;city.waterGeo.computeVertexNormals();
+   const pos=city.waterGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=city.waterBase[i*3],y=city.waterBase[i*3+1];pos.setZ(i,city.waterBase[i*3+2]+Math.sin(x*.018+now*.0012)*3.7+Math.cos(y*.035+now*.0017)*1.8+Math.sin((x+y)*.012+now*.0009)*1.2)}pos.needsUpdate=true;city.waterGeo.computeVertexNormals();city.foamTexture.offset.x=(now*.000045)%1;city.foamTexture.offset.y=(now*.000018)%1;
    city.traffic.forEach(v=>{const d=(v.offset+now*.001*v.speed*60)%ROAD_SPAN,along=v.dir>0?d:ROAD_SPAN-d;if(v.axis===0){v.g.position.set(-ROAD_SPAN/2+along,0,v.lane*GRID+(v.dir>0?3.3:-3.3));v.g.rotation.y=v.dir>0?0:Math.PI}else{v.g.position.set(v.lane*GRID+(v.dir>0?3.3:-3.3),0,-ROAD_SPAN/2+along);v.g.rotation.y=v.dir>0?Math.PI/2:-Math.PI/2}});
    city.clouds.forEach((cloud,index)=>{cloud.position.x=((cloud.position.x+cloud.userData.speed*.016+1050)%2100)-1050;cloud.position.y+=Math.sin(now*.00013+cloud.userData.phase)*.006;cloud.position.z+=Math.cos(now*.00009+cloud.userData.phase)*.004;cloud.scale.setScalar(.82+Math.sin(now*.00018+index)*.08)});
    composer.render()};animate(0);
   return()=>{cancelAnimationFrame(raf);observer.disconnect();controls.dispose();city.reflector.getRenderTarget().dispose();composer.dispose();city.root.traverse(o=>{o.geometry?.dispose?.();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});renderer.dispose();renderer.domElement.remove();api.current=null};
  },[]);
  useEffect(()=>{if(!api.current)return;const {sun,hemi,city}=api.current,t=((timeOfDay%24)+24)%24,day=Math.max(0,Math.sin((t-6)/12*Math.PI));sun.intensity=.12+day*3.1;hemi.intensity=.35+day*1.5;city.windows.material.emissiveIntensity=THREE.MathUtils.clamp((.55-day)*2.2,0,1.7)},[timeOfDay]);
- const setView=mode=>{const a=api.current;if(!a)return;setCameraMode(mode);if(mode==='street'){a.camera.position.set(0,3.8,105);a.controls.target.set(0,3.5,-90);a.controls.minDistance=1.5;a.controls.maxDistance=280;a.controls.maxPolarAngle=Math.PI*.46}else{a.camera.position.set(330,270,390);a.controls.target.set(0,22,0);a.controls.minDistance=35;a.controls.maxDistance=1900;a.controls.maxPolarAngle=Math.PI*.49}a.controls.update()};
+ const setView=mode=>{const a=api.current;if(!a)return;setCameraMode(mode);if(mode==='street'){a.camera.position.set(0,3.8,-520);a.controls.target.set(0,3.5,-720);a.controls.minDistance=1.5;a.controls.maxDistance=280;a.controls.maxPolarAngle=Math.PI*.46}else{a.camera.position.set(330,270,390);a.controls.target.set(0,22,-550);a.controls.minDistance=35;a.controls.maxDistance=1900;a.controls.maxPolarAngle=Math.PI*.49}a.controls.update()};
  return <div className="procedural-city" ref={host}>
   <div className="city-scene-hud"><div><b>CHENNAI · 3D CITY EXPERIENCE</b><small>DETAILED FACADES · ROADS · VEHICLES · ANIMATED BAY</small></div><button onClick={onBack}>← BACK TO WORLD</button></div>
   <div className="city-camera-controls"><button className={cameraMode==='orbit'?'active':''} onClick={()=>setView('orbit')}>ORBIT VIEW</button><button className={cameraMode==='street'?'active':''} onClick={()=>setView('street')}>LOW-ALTITUDE 3D</button><span>DRAG TO LOOK · SCROLL TO ZOOM</span></div>

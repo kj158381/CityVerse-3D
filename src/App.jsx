@@ -1,21 +1,16 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as Cesium from 'cesium';
-import StageOnePanel from './StageOnePanel';
 import ProceduralCity from './ProceduralCity';
 import {attachCmaBuildingTiles} from './cma/CmaBuildingTiles';
 
 const CHENNAI={lon:80.2707,lat:13.0827};
 const PRESETS=[
- {id:'global',label:'Global',lon:0,lat:18,height:22000000},
  {id:'chennai',label:'Chennai',lon:80.2707,lat:13.0827,height:2400},
  {id:'street',label:'Low-altitude 3D',lon:80.2707,lat:13.0827,height:180},
  {id:'marina',label:'Marina + Bay',lon:80.2824,lat:13.0500,height:8500},
  {id:'port',label:'Chennai Port',lon:80.3000,lat:13.1050,height:7500},
  {id:'airport',label:'MAA Airport',lon:80.1693,lat:12.9941,height:8500},
  {id:'omr',label:'OMR Corridor',lon:80.2270,lat:12.9010,height:13500},
- {id:'nyc',label:'New York',lon:-74.006,lat:40.7128,height:95000},
- {id:'tokyo',label:'Tokyo',lon:139.6917,lat:35.6895,height:95000},
- {id:'london',label:'London',lon:-0.1276,lat:51.5072,height:95000}
 ];
 const CHENNAI_ROADS=[
  [[80.2707,13.0827],[80.264,13.064],[80.252,13.047],[80.2337,13.0418],[80.217,13.025],[80.2005,13.0102]],
@@ -188,7 +183,8 @@ export default function App(){
   viewer.scene.skyAtmosphere.show=true;
   viewer.scene.fog.enabled=true;
   viewer.scene.globe.depthTestAgainstTerrain=true;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance=80;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance=8;
+  viewer.scene.screenSpaceCameraController.enableCollisionDetection=true;
   viewer.scene.screenSpaceCameraController.maximumZoomDistance=45000000;
   viewer.clock.clockRange=Cesium.ClockRange.LOOP_STOP;
   viewer.clock.multiplier=1;
@@ -220,31 +216,6 @@ export default function App(){
     visualPartsRef.current.push(...addVehicleVisual(viewer,entity,'vehicle'));
     autoCount++;
    }
-   // Aircraft circle Chennai and follow approach/departure corridors. These are visual simulations.
-   const flightRoutes=[
-    [[80.1693,12.9941],[80.205,13.025],[80.2707,13.0827],[80.34,13.16]],
-    [[80.34,13.16],[80.29,13.10],[80.22,13.04],[80.1693,12.9941]],
-    [[80.1693,12.9941],[80.12,13.04],[80.08,13.11],[80.02,13.18]],
-    [[80.02,13.18],[80.09,13.11],[80.14,13.04],[80.1693,12.9941]]
-   ];
-   for(let i=0;i<6;i++){
-    const route=flightRoutes[i%flightRoutes.length];
-    const entity=movingEntity(viewer,{kind:'plane',name:'Simulated aircraft MAA-'+String(i+1).padStart(2,'0'),route,height:7200+(i%3)*900,speed:650,color:COLORS.plane,phase:i*.137,icon:'✈',source:'SIMULATED'});
-    entitiesRef.current.push(entity);
-    visualPartsRef.current.push(...addVehicleVisual(viewer,entity,'plane'));
-   }
-   // Cargo vessels move on offshore lanes outside Chennai Port, not over land.
-   const vesselRoutes=[
-    [[80.30,13.105],[80.34,13.06],[80.39,13.00],[80.45,12.93]],
-    [[80.45,12.93],[80.39,13.00],[80.34,13.06],[80.30,13.105]],
-    [[80.30,13.105],[80.36,13.17],[80.43,13.23],[80.51,13.29]],
-    [[80.51,13.29],[80.43,13.23],[80.36,13.17],[80.30,13.105]]
-   ];
-   for(let i=0;i<8;i++){
-    const entity=movingEntity(viewer,{kind:'ship',name:'Simulated Chennai Port vessel '+(i+1),route:vesselRoutes[i%vesselRoutes.length],height:0,speed:18,color:COLORS.ship,phase:i*.113,icon:'🚢',source:'SIMULATED'});
-    entitiesRef.current.push(entity);
-    visualPartsRef.current.push(...addVehicleVisual(viewer,entity,'ship'));
-   }
    // Pedestrians move along short Marina Beach / city-centre paths. Kept subtle at city scale.
    const footRoutes=[
     [[80.2760,13.0500],[80.2768,13.0512],[80.2776,13.0524]],
@@ -263,9 +234,9 @@ export default function App(){
     entity.point.disableDepthTestDistance=2500;
     entitiesRef.current.push(entity);
    }
-   const planeCount=6,shipCount=8,peopleCount=18;
-   setCounts({planes:planeCount,ships:shipCount,ground:carCount+busCount+autoCount+peopleCount});
-   setFeed('SIMULATED WORLD MOTION · cars, buses, autos, pedestrians, aircraft & ships · not live tracking');
+   const peopleCount=18;
+   setCounts({planes:0,ships:0,ground:carCount+busCount+autoCount+peopleCount});
+   setFeed('SIMULATED CHENNAI ROAD MOTION · cars, buses, autos and pedestrians');
   };
   const initialize=()=>{
    Cesium.Ion.defaultAccessToken=token||Cesium.Ion.defaultAccessToken;
@@ -424,7 +395,7 @@ export default function App(){
  useEffect(()=>{clockRef.current=liveClock;const v=viewerRef.current;if(v)v.clock.shouldAnimate=liveClock;},[liveClock]);
  useEffect(()=>{const v=viewerRef.current;if(!v)return;const now=new Date();const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0)-330*60000+timeValue*3600000);v.clock.currentTime=Cesium.JulianDate.fromDate(d);v.clock.shouldAnimate=false;v.scene.globe.enableLighting=true;v.scene.requestRender();},[timeValue]);
  const flyTo=p=>{const v=viewerRef.current;if(!v)return;setCameraName(p.label.toUpperCase());v.trackedEntity=undefined;setFollow(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:Cesium.Math.toRadians(p.height>1000000?-75:p.height<350?-5:-48),roll:0},duration:2.2,complete:()=>{if(p.id==='street'){v.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);}}});};
- const enterStreetView=()=>{const v=viewerRef.current;if(!v)return;v.trackedEntity=undefined;setFollow(false);setCameraName('CHENNAI LOW-ALTITUDE 3D');v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(80.2707,13.0827,115),orientation:{heading:Cesium.Math.toRadians(15),pitch:Cesium.Math.toRadians(-4),roll:0},duration:1.8});};
+ const enterStreetView=()=>{const v=viewerRef.current;if(!v)return;v.trackedEntity=undefined;setFollow(false);setCameraName('CHENNAI LOW-ALTITUDE 3D');v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(80.2707,13.0827,35),orientation:{heading:Cesium.Math.toRadians(15),pitch:Cesium.Math.toRadians(-7),roll:0},duration:1.8});};
  const enterOrbitView=()=>{const v=viewerRef.current;if(!v)return;v.trackedEntity=undefined;setFollow(false);setCameraName('CHENNAI ORBIT VIEW');v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(80.2707,13.0827,2600),orientation:{heading:Cesium.Math.toRadians(35),pitch:Cesium.Math.toRadians(-38),roll:0},duration:1.8});};
  const followVehicle=()=>{const v=viewerRef.current;const entity=entitiesRef.current.find(e=>e.id===selected?.id);if(v&&entity){v.trackedEntity=entity;setFollow(true);}};
  const toggle=k=>setLayers(x=>({...x,[k]:!x[k]}));
@@ -432,16 +403,12 @@ export default function App(){
  const zoomBy=factor=>{const v=viewerRef.current;if(!v)return;v.camera.zoomIn(Math.max(80,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*(1-factor))));};
  const zoomOut=()=>{const v=viewerRef.current;if(!v)return;v.camera.zoomOut(Math.max(100,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*.45)));};
  const resetZoom=()=>{const v=viewerRef.current;if(!v)return;const p=PRESETS.find(x=>x.label.toUpperCase()===cameraName)||PRESETS[1];v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),duration:1.1});};
- const layerRows=[['oceans','Oceans','Globe water mask and terrain effect'],['clouds','Cloud passes','Animated cloud sprites over Chennai'],['buildings','3D buildings','Global Cesium OSM building tiles'],['planes','Aircraft','Aircraft layer'],['ships','Ships','Shipping layer'],['ground','Ground + pedestrians','Simulated cars, buses, autos and people'],['traffic','Road traffic samples','Mappls measured / estimated road-speed feed'],['roads','Road geometry','OpenStreetMap road alignments']];
  if(detailView)return <ProceduralCity onBack={()=>setDetailView(false)} timeOfDay={timeValue}/>;
  return <main className="world-app">
-  <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>CITYVERSE<span>CHENNAI</span></b><small>LIVE 3D · CHENNAI CITY EXPERIENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button className="detail-enter" onClick={()=>setDetailView(true)}>ENTER LIVE CHENNAI 3D</button><button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
+  <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>CITYVERSE<span>CHENNAI</span></b><small>LIVE 3D · CHENNAI CITY EXPERIENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time">{clockLabel} IST <button className="detail-enter" onClick={()=>setDetailView(true)}>ENTER LIVE CHENNAI 3D</button></div></header>
   <section className="world-map"><div ref={mapRef} className="world-canvas"/>
    <button className="city-mode-toggle" onClick={()=>setDetailView(true)}>ENTER LIVE CHENNAI 3D</button>
-   <StageOnePanel/>
    <div className="world-presets"><div className="hud-label">CAMERA DESTINATIONS</div><div className="preset-scroll">{PRESETS.map(p=><button key={p.id} onClick={()=>flyTo(p)} className={cameraName===p.label.toUpperCase()?'active':''}><Icon name={p.id==='global'?'globe':'pin'}/>{p.label}</button>)}<button onClick={enterOrbitView}>3D ORBIT</button><button onClick={enterStreetView}>LOW-ALTITUDE 3D</button></div></div>
-   <div className="world-layers"><div className="hud-label"><Icon name="layers"/> LIVE LAYERS</div>{layerRows.map(([k,n,d])=><button key={k} className="layer-row" onClick={()=>toggle(k)}><span><b>{n}</b><small>{d}</small></span><i className={layers[k]?'on':''}/></button>)}</div>
-   <div className="world-telemetry"><div className="hud-label">WORLD TELEMETRY</div><div className="telemetry-grid"><div><Icon name="plane"/><b>{counts.planes}</b><small>AIRCRAFT</small></div><div><Icon name="ship"/><b>{counts.ships}</b><small>SHIPS</small></div><div><Icon name="train"/><b>{counts.ground}</b><small>GROUND</small></div></div><p>{feed}</p><p>{terrainStatus}</p><p className="building-diagnostic">{buildingStatus}</p><p className="building-diagnostic">{cmaStatus}</p><p className="building-diagnostic">{trafficStatus}</p><p>CAMERA ALTITUDE · {(height/1000).toFixed(1)} KM</p></div>
    <div className="world-clock-slider">
     <div className="clock-head"><span>DAY / NIGHT · {lightingPreset}</span><b>{clockLabel} IST</b></div>
     <div className="clock-readout"><strong>{clockLabel}</strong><span>UTC {utcLabel}</span></div>
@@ -450,8 +417,7 @@ export default function App(){
     <div className="clock-actions"><button onClick={()=>{const v=viewerRef.current;if(v){v.clock.currentTime=Cesium.JulianDate.fromDate(new Date());v.clock.multiplier=1;v.clock.shouldAnimate=true;}setClockSpeed(1);setLiveClock(true);setLightingPreset('LIVE REAL-TIME')}}>● LIVE REAL-TIME</button><button className={clockSpeed===1?'active':''} onClick={()=>{const v=viewerRef.current;if(v){v.clock.multiplier=1;v.clock.shouldAnimate=true;}setClockSpeed(1);setLiveClock(true)}}>1x</button><button className={clockSpeed===60?'active':''} onClick={()=>{const v=viewerRef.current;if(v){v.clock.multiplier=60;v.clock.shouldAnimate=true;}setClockSpeed(60);setLiveClock(true)}}>60x</button><button className={clockSpeed===600?'active':''} onClick={()=>{const v=viewerRef.current;if(v){v.clock.multiplier=600;v.clock.shouldAnimate=true;}setClockSpeed(600);setLiveClock(true)}}>600x</button></div>
     <div className="light-presets"><button onClick={()=>{setTimeValue(6.25);setLiveClock(false);setLightingPreset('GOLDEN SUNRISE')}}>Golden Sunrise</button><button onClick={()=>{setTimeValue(12);setLiveClock(false);setLightingPreset('HIGH NOON')}}>High Noon</button><button onClick={()=>{setTimeValue(18);setLiveClock(false);setLightingPreset('CHENNAI SUNSET')}}>Chennai Sunset</button><button onClick={()=>{setTimeValue(0);setLiveClock(false);setLightingPreset('MIDNIGHT CITY LIGHTS')}}>Midnight City Lights</button></div>
    </div>
-   {selected&&<div className="entity-card"><button className="card-close" onClick={()=>{setSelected(null);setFollow(false);if(viewerRef.current)viewerRef.current.trackedEntity=undefined}}>×</button><div className="hud-label">ENTITY TELEMETRY · {selected.source||'SIMULATED'}</div><h3>{selected.name}</h3><span className="entity-kind">{selected.kind?.toUpperCase()}</span><div className="entity-data"><div><small>SPEED</small><b>{selected.speed||'—'} km/h</b></div><div><small>ALTITUDE</small><b>{selected.altitude||0} m</b></div><div><small>ROUTE</small><b>{selected.route||'—'}</b></div></div><button className="follow-button" onClick={followVehicle}>{follow?'FOLLOWING VEHICLE':'FOLLOW VEHICLE'}</button></div>}
-   <div className="map-credit">CESIUM 3D GLOBE · TERRAIN / BUILDINGS / TRANSPORT · SIMULATED DATA IS LABELLED</div>
+   <div className="map-credit">© OpenStreetMap contributors · © Google · Cesium</div>
   </section>
  </main>
 }
