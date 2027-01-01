@@ -32,6 +32,7 @@ function addOcean(viewer){
   specularIntensity:.85,
   fadeFactor:1
  });
+ material.uniforms.normalMap='/cesium/Assets/Textures/waterNormalsSmall.jpg';
  const primitive=new Cesium.GroundPrimitive({
   geometryInstances:new Cesium.GeometryInstance({geometry:new Cesium.RectangleGeometry({rectangle,vertexFormat:Cesium.EllipsoidSurfaceAppearance.VERTEX_FORMAT})}),
   appearance:new Cesium.EllipsoidSurfaceAppearance({material,aboveGround:true,closed:false}),
