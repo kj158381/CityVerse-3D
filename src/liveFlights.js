@@ -15,12 +15,12 @@ function positionProperty(viewer,lat,lng,alt,heading){
  }
  return p;
 }
-function addEntity(viewer,p,name,color,kind){
+function addEntity(viewer,p,name,color,kind,source='LIVE'){
  const entity=viewer.entities.add({
   name,position:p,orientation:new Cesium.VelocityOrientationProperty(p),
   point:{pixelSize:kind==='ship'?9:7,color,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:2,disableDepthTestDistance:5000},
   label:{text:name,font:'bold 10px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:2,pixelOffset:new Cesium.Cartesian2(0,-15),scaleByDistance:new Cesium.NearFarScalar(1000,1,120000,.25)},
-  properties:{kind,name,source:'LIVE/FALLBACK'}
+  properties:{kind,name,source}
  });
  return entity;
 }
@@ -43,7 +43,7 @@ export async function attachLiveFlights(viewer,onStatus=()=>{}){
    entities.forEach(e=>viewer.entities.remove(e));entities=[];
    FALLBACK.forEach((f,i)=>{
     const p=positionProperty(viewer,f[1],f[0],f[2],f[3]);
-    entities.push(addEntity(viewer,p,'Fallback flight '+(i+1),Cesium.Color.fromCssColorString('#7ddcff'),'flight'));
+    entities.push(addEntity(viewer,p,'Simulated fallback flight '+(i+1),Cesium.Color.fromCssColorString('#7ddcff'),'flight','SIMULATED'));
    });
    onStatus('OpenSky unavailable · procedural flight fallback');
   }
@@ -65,7 +65,7 @@ export function attachShips(viewer){
    const t=j/(route.length*12),seg=Math.min(route.length-2,Math.floor(t*(route.length-1))),f=t*(route.length-1)-seg,a=route[seg],b=route[seg+1];
    p.addSample(Cesium.JulianDate.addSeconds(start,t*3600,new Cesium.JulianDate()),Cesium.Cartesian3.fromDegrees(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,2));
   }
-  entities.push(addEntity(viewer,p,'Chennai Port vessel '+(i+1),Cesium.Color.fromCssColorString('#f2bd72'),'ship'));
+  entities.push(addEntity(viewer,p,'Simulated vessel route '+(i+1),Cesium.Color.fromCssColorString('#f2bd72'),'ship','SIMULATED'));
  });
  return ()=>entities.forEach(e=>viewer.entities.remove(e));
 }
