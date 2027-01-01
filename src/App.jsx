@@ -52,7 +52,7 @@ function addClouds(viewer,weather){
    const altitude=1500+(i%5)*260;
    collection.add({
     position:Cesium.Cartesian3.fromDegrees(lon,lat,altitude),
-    scale:new Cesium.Cartesian2(2+(i%4)*.5,1.5+(i%3)*.35),
+    scale:new Cesium.Cartesian2(20+(i%4)*2,12+(i%3)*1.5),
     maximumSize:new Cesium.Cartesian3(25+(i%3)*5,12,10),
     slice:.35+(i%4)*.08,
     brightness:w.cloudBrightness,
