@@ -4,6 +4,9 @@ import {Viewer} from 'resium';
 import useChennaiTraffic from './useChennaiTraffic';
 import useChennaiWeather from './useChennaiWeather';
 import {createStreetViewSphere,destroyStreetViewSphere} from './StreetViewSphere';
+import {attachLiveFlights,attachShips} from './liveFlights';
+import {attachLivingTransport} from './chennaiLivingTransport';
+import {startStreetAudio,stopStreetAudio,updateStreetAudio} from './useStreet360Audio';
 
 const CHENNAI={lon:80.2707,lat:13.0827};
 const PRESETS=[
@@ -167,7 +170,7 @@ function spawnTraffic(viewer,roads,samples){
 
 export default function App(){
  const viewerRef=useRef(null),googleRef=useRef(null),osmRef=useRef(null),oceanRef=useRef(null),cloudRef=useRef(null),rainRef=useRef(null),coverageRef=useRef(null),streetRef=useRef(null),trafficEntitiesRef=useRef([]);
- const [mode,setMode]=useState('google'),[streetMode,setStreetMode]=useState(false),[streetActive,setStreetActive]=useState(false),[time,setTime]=useState(12),[status,setStatus]=useState('Starting Chennai 3D digital twin…'),[trafficOn,setTrafficOn]=useState(true),[cloudOn,setCloudOn]=useState(true),[oceanOn,setOceanOn]=useState(true);
+ const [mode,setMode]=useState('google'),[streetMode,setStreetMode]=useState(false),[streetActive,setStreetActive]=useState(false),[time,setTime]=useState(12),[status,setStatus]=useState('Starting Chennai 3D digital twin…'),[trafficOn,setTrafficOn]=useState(true),[cloudOn,setCloudOn]=useState(true),[oceanOn,setOceanOn]=useState(true),[ultra,setUltra]=useState(false),[guided,setGuided]=useState(false);
  const [viewerReady,setViewerReady]=useState(null);
  const {roads,trafficSamples,trafficStatus}=useChennaiTraffic(TOMTOM_KEY,import.meta.env.VITE_MAPPLS_WORLD_KEY);
  const weather=useChennaiWeather(OPENWEATHER_KEY);
@@ -201,6 +204,10 @@ export default function App(){
   oceanRef.current=addOcean(v);
   cloudRef.current=addClouds(v,weather);
   rainRef.current=addRain(v,weather);
+  let detachFlights=()=>{},detachShips=()=>{},detachLiving=()=>{};
+  attachLiveFlights(v,message=>setStatus(message)).then(fn=>detachFlights=fn);
+  detachShips=attachShips(v);
+  detachLiving=attachLivingTransport(v);
   (async()=>{
    try{
     let tiles;
@@ -215,8 +222,13 @@ export default function App(){
     setMode('osm');
    }
   })();
-  return()=>{if(cloudRef.current)cloudRef.current.collection.removeAll();if(rainRef.current)v.scene.primitives.remove(rainRef.current);if(oceanRef.current)v.scene.primitives.remove(oceanRef.current.primitive);};
+  return()=>{detachFlights();detachShips();detachLiving();if(cloudRef.current)cloudRef.current.collection.removeAll();if(rainRef.current)v.scene.primitives.remove(rainRef.current);if(oceanRef.current)v.scene.primitives.remove(oceanRef.current.primitive);};
  },[viewerReady]);
+ useEffect(()=>{
+  const v=getViewer();if(!v)return;
+  v.resolutionScale=ultra?2:1;
+  if(googleRef.current)googleRef.current.maximumScreenSpaceError=ultra?2.5:4;
+ },[ultra,viewerReady]);
 
  useEffect(()=>{if(cloudRef.current)cloudRef.current.update(weather);if(rainRef.current)rainRef.current.emissionRate=weather.rain>0?weather.rain*30:0;if(oceanRef.current)oceanRef.current.material.uniforms.animationSpeed=(weather.windSpeed/100)*(weather.windHeading>90&&weather.windHeading<270?-1:1);},[weather]);
  useEffect(()=>{
@@ -260,6 +272,38 @@ export default function App(){
    return()=>{handler.destroy();if(coverageRef.current?.provider)v.imageryLayers.remove(coverageRef.current.provider,true);coverageRef.current?.proxies.forEach(e=>v.entities.remove(e));};
   }
  },[streetMode,roads]);
+ useEffect(()=>{
+  const v=getViewer();if(!v||!streetActive)return;
+  startStreetAudio();
+  const keydown=e=>{
+   const key=e.key.toLowerCase();
+   if(key==='w')v.camera.moveForward(2.5);
+   if(key==='s')v.camera.moveBackward(2.5);
+   if(key==='a')v.camera.moveLeft(2.5);
+   if(key==='d')v.camera.moveRight(2.5);
+  };
+  const post=()=>updateStreetAudio(v.camera.heading);
+  window.addEventListener('keydown',keydown);v.scene.postRender.addEventListener(post);
+  return()=>{window.removeEventListener('keydown',keydown);v.scene.postRender.removeEventListener(post);stopStreetAudio();};
+ },[streetActive]);
+ const guidedTour=async()=>{
+  const v=getViewer();if(!v)return;
+  setGuided(true);
+  const route=[
+   [80.2824,13.0500,'Marina Beach'],
+   [80.2350,13.0400,'T. Nagar'],
+   [80.2270,12.9010,'OMR Tech Corridor'],
+   [80.1270,12.9240,'Tambaram']
+  ];
+  for(const [lng,lat,name] of route){
+   if(streetRef.current)destroyStreetViewSphere(v,streetRef.current);
+   streetRef.current=await createStreetViewSphere(v,lat,lng,GOOGLE_KEY);
+   setStreetActive(true);
+   v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(lng,lat,2.5),orientation:{heading:0,pitch:0,roll:0},duration:2});
+   await new Promise(resolve=>setTimeout(resolve,4500));
+  }
+  setGuided(false);
+ };
  const exitStreet=()=>{const v=getViewer();if(streetRef.current)destroyStreetViewSphere(v,streetRef.current);streetRef.current=null;setStreetActive(false);v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(CHENNAI.lon,CHENNAI.lat,1800),orientation:{heading:0,pitch:Cesium.Math.toRadians(-42),roll:0},duration:1.8});};
  const flyPreset=p=>getViewer()?.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:Cesium.Math.toRadians(15),pitch:Cesium.Math.toRadians(p.pitch),roll:0},duration:2});
  const avgSpeed=trafficSamples.length?Math.round(trafficSamples.reduce((a,s)=>a+(s.currentSpeed||0),0)/trafficSamples.length):0;
@@ -274,6 +318,7 @@ export default function App(){
  return <main className="app">
   <Viewer ref={viewerRef} onUpdate={handleViewerUpdate} full terrainProvider={undefined} baseLayer={false} animation={false} timeline={false} geocoder={false} homeButton={false} sceneModePicker={false} baseLayerPicker={false} navigationHelpButton={false} fullscreenButton={false} infoBox={false} selectionIndicator={false} shouldAnimate={true} requestRenderMode={false}/>
   <header className="hud-top"><div><b>CITYVERSE CHENNAI</b><small>LIVE 3D DIGITAL TWIN</small></div><span>{status}</span></header>
+  <button className="quality-toggle" onClick={()=>setUltra(x=>!x)}>{ultra?'⚡ BALANCED':'✨ 4K ULTRA'}</button>
   <aside className="hud-left">
    <h3>CAMERA</h3>{PRESETS.map(p=><button key={p.name} onClick={()=>flyPreset(p)}>{p.name}</button>)}
    <h3>LAYERS</h3>{layerRows.map(([k,n,on])=><button className={on?'on':''} key={k} onClick={()=>toggleLayer(k)}>{n}<i/></button>)}
@@ -288,6 +333,7 @@ export default function App(){
   </aside>
   <div className="time-hud"><span>DAY / NIGHT</span><input type="range" min="0" max="23.99" step=".01" value={time} onChange={e=>setTime(Number(e.target.value))}/><b>{String(Math.floor(time)).padStart(2,'0')}:{String(Math.floor((time%1)*60)).padStart(2,'0')}</b></div>
   {streetActive&&<button className="exit-street" onClick={exitStreet}>EXIT STREET VIEW</button>}
+  {streetActive&&!guided&&<button className="guided-tour" onClick={guidedTour}>🚗 360° GUIDED CITY DRIVE</button>}
   {streetMode&&!streetActive&&<div className="street-help">STREET VIEW MODE · CLICK A BLUE COVERAGE ROAD</div>}
   <div className="credit">© OpenStreetMap contributors · © Google · Cesium</div>
  </main>;
