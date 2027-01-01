@@ -157,6 +157,7 @@ html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
 .world-status i{width:7px;height:7px;flex:none;border-radius:50%;background:#55e2b6;box-shadow:0 0 12px #55e2b6}
 .world-time{display:flex;align-items:center;gap:9px;color:#b4c8d2;font:10px ui-monospace,monospace;white-space:nowrap}
 .world-time button{border:1px solid #28685f;background:#0b2a2b;color:#6fe5c8;border-radius:20px;padding:7px 10px;font:700 8px ui-monospace,monospace;cursor:pointer}
+.world-time button.detail-enter{border-color:#72ead5;background:#0d504c;color:#f2fffd;padding:9px 13px;font-size:9px;font-weight:900;letter-spacing:.8px;box-shadow:0 0 20px #48dbc633}
 .world-map{position:relative;flex:1;min-height:0;overflow:hidden;background:#081a29}
 .world-canvas{position:absolute;inset:0}.cesium-viewer,.cesium-viewer-cesiumWidgetContainer,.cesium-widget,.cesium-widget canvas{width:100%;height:100%}.cesium-viewer-bottom{display:none}
 .world-presets,.world-layers,.world-telemetry,.world-clock-slider,.entity-card{position:absolute;z-index:4;background:rgba(5,17,29,.88);border:1px solid rgba(105,163,177,.32);box-shadow:0 14px 38px #0005;backdrop-filter:blur(16px);border-radius:13px}
@@ -201,7 +202,7 @@ html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
 @media(max-width:760px){.world-clock-slider{width:calc(100% - 18px);bottom:8px;padding:10px 11px}.clock-readout strong{font-size:17px}.clock-actions button{padding:7px 8px}.light-presets{gap:5px}.light-presets button{font-size:7px;padding:6px}.map-credit{display:none}.world-telemetry{top:92px}}
 @media(max-width:480px){.world-clock-slider{bottom:6px}.clock-actions{gap:4px}.clock-actions button{font-size:7px;padding:7px 6px}.light-presets button{flex:1 1 calc(50% - 5px)}.world-telemetry{bottom:270px;top:auto}}
 
-.city-mode-toggle{position:absolute;z-index:10;right:16px;top:165px;border:1px solid #49b9a8;border-radius:9px;background:rgba(7,35,42,.94);color:#82f1dc;padding:10px 12px;font:800 8px ui-monospace,monospace;letter-spacing:.8px;cursor:pointer;box-shadow:0 8px 25px #0005}.city-mode-toggle:hover{background:#15504d}@media(max-width:760px){.city-mode-toggle{top:155px;right:9px;padding:8px;font-size:7px}}
+.city-mode-toggle{position:absolute;z-index:10;right:16px;top:165px;border:1px solid #72ead5;border-radius:10px;background:#0d504c;color:#f2fffd;padding:13px 16px;font:900 10px ui-monospace,monospace;letter-spacing:.9px;cursor:pointer;box-shadow:0 10px 30px #0008,0 0 24px #48dbc633}.city-mode-toggle:hover{background:#16736b;border-color:#a2fff0}@media(max-width:760px){.city-mode-toggle{top:155px;right:9px;padding:10px;font-size:8px}}
 
 /* Chennai 3D scene controls */
 .procedural-city{position:absolute;inset:0;z-index:7;overflow:hidden;background:#91b7c3}
