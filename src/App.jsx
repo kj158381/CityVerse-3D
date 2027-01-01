@@ -6,6 +6,7 @@ import useChennaiWeather from './useChennaiWeather';
 import {createStreetViewSphere,destroyStreetViewSphere} from './StreetViewSphere';
 import {attachLiveFlights,attachShips} from './liveFlights';
 import {attachLivingTransport} from './chennaiLivingTransport';
+import {attachCmaBuildingTiles} from './cma/CmaBuildingTiles';
 import {startStreetAudio,stopStreetAudio,updateStreetAudio} from './useStreet360Audio';
 
 const CHENNAI={lon:80.2707,lat:13.0827};
@@ -171,7 +172,7 @@ function spawnTraffic(viewer,roads,samples){
 export default function App(){
  const viewerRef=useRef(null),googleRef=useRef(null),osmRef=useRef(null),oceanRef=useRef(null),cloudRef=useRef(null),rainRef=useRef(null),coverageRef=useRef(null),streetRef=useRef(null),trafficEntitiesRef=useRef([]);
  const [mode,setMode]=useState('google'),[streetMode,setStreetMode]=useState(false),[streetActive,setStreetActive]=useState(false),[time,setTime]=useState(12),[status,setStatus]=useState('Starting Chennai 3D digital twin…'),[trafficOn,setTrafficOn]=useState(true),[cloudOn,setCloudOn]=useState(true),[oceanOn,setOceanOn]=useState(true),[ultra,setUltra]=useState(false),[guided,setGuided]=useState(false);
- const [viewerReady,setViewerReady]=useState(null);
+ const [viewerReady,setViewerReady]=useState(null),[cmaStatus,setCmaStatus]=useState('CMA local data not loaded'),[cinematic,setCinematic]=useState(false);
  const {roads,trafficSamples,trafficStatus}=useChennaiTraffic(TOMTOM_KEY,import.meta.env.VITE_MAPPLS_WORLD_KEY);
  const weather=useChennaiWeather(OPENWEATHER_KEY);
  const getViewer=()=>{
@@ -204,7 +205,8 @@ export default function App(){
   oceanRef.current=addOcean(v);
   cloudRef.current=addClouds(v,weather);
   rainRef.current=addRain(v,weather);
-  let detachFlights=()=>{},detachShips=()=>{},detachLiving=()=>{};
+  let detachFlights=()=>{},detachShips=()=>{},detachLiving=()=>{},detachCma=()=>{};
+  detachCma=attachCmaBuildingTiles(v,message=>setCmaStatus(message));
   attachLiveFlights(v,message=>setStatus(message)).then(fn=>detachFlights=fn);
   detachShips=attachShips(v);
   detachLiving=attachLivingTransport(v);
@@ -222,11 +224,11 @@ export default function App(){
     setMode('osm');
    }
   })();
-  return()=>{detachFlights();detachShips();detachLiving();if(cloudRef.current)cloudRef.current.collection.removeAll();if(rainRef.current)v.scene.primitives.remove(rainRef.current);if(oceanRef.current)v.scene.primitives.remove(oceanRef.current.primitive);};
+  return()=>{detachFlights();detachShips();detachLiving();detachCma();if(cloudRef.current)cloudRef.current.collection.removeAll();if(rainRef.current)v.scene.primitives.remove(rainRef.current);if(oceanRef.current)v.scene.primitives.remove(oceanRef.current.primitive);};
  },[viewerReady]);
  useEffect(()=>{
   const v=getViewer();if(!v)return;
-  v.resolutionScale=ultra?2:1;
+  v.resolutionScale=ultra?Math.min(2,window.devicePixelRatio>=2?1.25:2):1;
   if(googleRef.current)googleRef.current.maximumScreenSpaceError=ultra?2.5:4;
  },[ultra,viewerReady]);
 
@@ -286,6 +288,20 @@ export default function App(){
   window.addEventListener('keydown',keydown);v.scene.postRender.addEventListener(post);
   return()=>{window.removeEventListener('keydown',keydown);v.scene.postRender.removeEventListener(post);stopStreetAudio();};
  },[streetActive]);
+ const cinematicTour=async()=>{
+  const v=getViewer();if(!v||cinematic)return;
+  setCinematic(true);
+  const shots=[
+   {lon:80.2707,lat:13.0827,height:42000,pitch:-72,heading:0,duration:5},
+   {lon:80.2824,lat:13.0500,height:9500,pitch:-48,heading:25,duration:5},
+   {lon:80.2270,lat:12.9010,height:11500,pitch:-52,heading:18,duration:5},
+   {lon:80.1270,lat:12.9240,height:12000,pitch:-50,heading:35,duration:5},
+   {lon:80.1650,lat:13.1150,height:15000,pitch:-55,heading:315,duration:5},
+   {lon:80.2707,lat:13.0827,height:42000,pitch:-72,heading:0,duration:5}
+  ];
+  try{for(const shot of shots){if(v.isDestroyed())break;await new Promise(resolve=>v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(shot.lon,shot.lat,shot.height),orientation:{heading:Cesium.Math.toRadians(shot.heading),pitch:Cesium.Math.toRadians(shot.pitch),roll:0},duration:shot.duration,complete:resolve,cancel:resolve}));}}
+  finally{setCinematic(false);}
+ };
  const guidedTour=async()=>{
   const v=getViewer();if(!v)return;
   setGuided(true);
@@ -318,7 +334,8 @@ export default function App(){
  return <main className="app">
   <Viewer ref={viewerRef} onUpdate={handleViewerUpdate} full terrainProvider={undefined} baseLayer={false} animation={false} timeline={false} geocoder={false} homeButton={false} sceneModePicker={false} baseLayerPicker={false} navigationHelpButton={false} fullscreenButton={false} infoBox={false} selectionIndicator={false} shouldAnimate={true} requestRenderMode={false}/>
   <header className="hud-top"><div><b>CITYVERSE CHENNAI</b><small>LIVE 3D DIGITAL TWIN</small></div><span>{status}</span></header>
-  <button className="quality-toggle" onClick={()=>setUltra(x=>!x)}>{ultra?'⚡ BALANCED':'✨ 4K ULTRA'}</button>
+  <button className="quality-toggle" onClick={()=>setUltra(x=>!x)}>{ultra?'⚡ BALANCED':'✨ HIGH DETAIL'}</button>
+  <button className="guided-tour" style={{top:68,left:'50%',right:'auto',bottom:'auto',transform:'translateX(-50%)'}} onClick={cinematicTour} disabled={cinematic}>{cinematic?'CINEMATIC TOUR RUNNING':'▶ CINEMATIC CMA TOUR'}</button>
   <aside className="hud-left">
    <h3>CAMERA</h3>{PRESETS.map(p=><button key={p.name} onClick={()=>flyPreset(p)}>{p.name}</button>)}
    <h3>LAYERS</h3>{layerRows.map(([k,n,on])=><button className={on?'on':''} key={k} onClick={()=>toggleLayer(k)}>{n}<i/></button>)}
@@ -330,6 +347,7 @@ export default function App(){
    <div><span>CLOUDS</span><b>{weather.cloudCover}%</b></div>
    <div><span>TRAFFIC</span><b>{avgSpeed} km/h</b></div>
    <small>{trafficStatus}</small>
+   <small className="building-diagnostic">{cmaStatus}</small>
   </aside>
   <div className="time-hud"><span>DAY / NIGHT</span><input type="range" min="0" max="23.99" step=".01" value={time} onChange={e=>setTime(Number(e.target.value))}/><b>{String(Math.floor(time)).padStart(2,'0')}:{String(Math.floor((time%1)*60)).padStart(2,'0')}</b></div>
   {streetActive&&<button className="exit-street" onClick={exitStreet}>EXIT STREET VIEW</button>}
