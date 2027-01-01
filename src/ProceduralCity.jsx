@@ -17,7 +17,12 @@ function addBox(parent,geo,material,x,y,z,sx,sy,sz){const m=new THREE.Mesh(geo,m
 function createCity(scene){
  const root=new THREE.Group();scene.add(root);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1900,1900),mat(0x52635b,.98));ground.rotation.x=-Math.PI/2;ground.position.y=-1;ground.receiveShadow=true;root.add(ground);
- const asphalt=mat(0x202b31,.94),sidewalk=mat(0x9b9b8d,.94),concrete=mat(0xc2b9a8,.82),lanePaint=mat(0xd7d4b8,.62),white=mat(0xf2eee0,.5),curb=mat(0xbab9ac,.9);
+ const makeTexture=(size,draw)=>{const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const ctx=canvas.getContext('2d');draw(ctx,size);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=8;return texture};
+ const asphaltTexture=makeTexture(256,(ctx,size)=>{ctx.fillStyle='#202a30';ctx.fillRect(0,0,size,size);for(let i=0;i<1400;i++){const v=28+Math.floor(rand(i+991)*24);ctx.fillStyle=`rgba(${v},${v+3},${v+4},${.08+rand(i+1171)*.12})`;ctx.fillRect(rand(i+1301)*size,rand(i+1401)*size,1+rand(i+1501)*2,1+rand(i+1601)*2)}});
+ const facadeTexture=makeTexture(256,(ctx,size)=>{ctx.fillStyle='#b9b6aa';ctx.fillRect(0,0,size,size);for(let y=8;y<size;y+=24){ctx.fillStyle='rgba(54,65,70,.22)';ctx.fillRect(0,y,size,1);for(let x=10;x<size;x+=32){ctx.fillStyle=rand(x+y)>0.28?'#3e5863':'#7c6855';ctx.fillRect(x,y+4,18,14);ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(x+2,y+5,14,2)}}for(let i=0;i<250;i++){ctx.fillStyle=`rgba(70,68,60,${rand(i+1701)*.07})`;ctx.fillRect(rand(i+1801)*size,rand(i+1901)*size,1+rand(i+2001)*3,1+rand(i+2101)*2)}});
+ asphaltTexture.repeat.set(18,18);
+ facadeTexture.repeat.set(2,3);
+ const asphalt=new THREE.MeshStandardMaterial({map:asphaltTexture,color:0xffffff,roughness:.94}),sidewalk=mat(0x9b9b8d,.94),concrete=mat(0xc2b9a8,.82),lanePaint=mat(0xd7d4b8,.62),white=mat(0xf2eee0,.5),curb=mat(0xbab9ac,.9);
  // Road corridors, pavements, kerbs, dashed centre lines and pedestrian crossings.
  const roadPlane=new THREE.PlaneGeometry(1900,15),sidePlane=new THREE.PlaneGeometry(1900,4),dashGeo=new THREE.PlaneGeometry(7,.22),crossGeo=new THREE.PlaneGeometry(2,.22);
  for(let i=-6;i<=6;i++){
@@ -32,12 +37,12 @@ function createCity(scene){
  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){if((i+j)%3===0){for(let k=0;k<7;k++){const s=new THREE.Mesh(crossGeo,white);s.rotation.x=-Math.PI/2;s.position.set(i*GRID-5+k*1.6,-.37,j*GRID+7.1);root.add(s)}}}
  // Ocean, shore strip and animated wave mesh.
  const shore=new THREE.Mesh(new THREE.PlaneGeometry(1900,18),mat(0xc9bfa5,.92));shore.rotation.x=-Math.PI/2;shore.position.set(0,-.3,-610);root.add(shore);
- const waterGeo=new THREE.PlaneGeometry(1900,650,190,65),waterMat=new THREE.MeshPhysicalMaterial({color:0x087d9d,metalness:.18,roughness:.2,clearcoat:1,clearcoatRoughness:.08,transparent:true,opacity:.42});
- const reflector=new Reflector(new THREE.PlaneGeometry(1900,650),{clipBias:.002,textureWidth:1024,textureHeight:1024,color:0x8aaab4});reflector.rotation.x=-Math.PI/2;reflector.position.set(0,-.46,-940);root.add(reflector);
+ const waterGeo=new THREE.PlaneGeometry(1900,650,190,65),waterMat=new THREE.MeshPhysicalMaterial({color:0x087d9d,metalness:.15,roughness:.12,clearcoat:1,clearcoatRoughness:.08,transparent:true,opacity:.88});
+ const reflector=new Reflector(new THREE.PlaneGeometry(1900,650),{clipBias:.002,textureWidth:1024,textureHeight:1024,color:0x8aaab4});reflector.rotation.x=-Math.PI/2;reflector.position.set(0,-.46,-940);reflector.material.transparent=true;reflector.material.opacity=.16;root.add(reflector);
  const water=new THREE.Mesh(waterGeo,waterMat);water.rotation.x=-Math.PI/2;water.position.set(0,-.42,-940);root.add(water);const waterBase=waterGeo.attributes.position.array.slice();
  // Building massing: varied Chennai-style low-rise blocks, apartments and glass towers.
  const palette=[0xc7bda9,0xb7b7ad,0xd0c8b8,0x9eb0b4,0x879ba1,0xe0d9c9,0xa88f79,0x718994];
- const buildingMats=palette.map((c,i)=>mat(c,i===4?.28:.78,i===4?.2:.02));
+ const buildingMats=palette.map((c,i)=>new THREE.MeshStandardMaterial({map:facadeTexture,color:c,roughness:i===4?.28:.78,metalness:i===4?.2:.02}));
  const boxGeo=new THREE.BoxGeometry(1,1,1),buildingMeshes=buildingMats.map(m=>{const im=new THREE.InstancedMesh(boxGeo,m,240);im.castShadow=true;im.receiveShadow=true;root.add(im);return im});
  const windowMat=mat(0x233d4b,.24,.15,{emissive:0xffc879,emissiveIntensity:0});
  const windowGeo=new THREE.BoxGeometry(1,.85,.16),windows=new THREE.InstancedMesh(windowGeo,windowMat,12500);windows.castShadow=false;
@@ -97,7 +102,8 @@ function createCity(scene){
    addBox(g,new THREE.BoxGeometry(2.2,.9,2.35),glass,-.2,2.25,0,1,1,1);
    for(const x of [-1.7,1.7])for(const z of [-1.3,1.3]){const w=new THREE.Mesh(wheelGeo,rubber);w.rotation.z=Math.PI/2;w.position.set(x,.65,z);g.add(w)}
   }else{
-   addBox(g,bodyGeo,paint,0,1.35,0,1,1,1);addBox(g,cabinGeo,glass,-.2,2.75,0,1,1,1);
+   const roundedBody=new THREE.Mesh(new THREE.CapsuleGeometry(1.55,3.2,8,16),paint);roundedBody.position.set(0,1.35,0);roundedBody.rotation.z=Math.PI/2;roundedBody.castShadow=true;roundedBody.receiveShadow=true;g.add(roundedBody);
+   addBox(g,cabinGeo,glass,-.2,2.75,0,1,1,1);
    addBox(g,new THREE.BoxGeometry(1.1,.45,3.15),mat(0x27333a,.45),3.35,1.2,0,1,1,1);
    for(const [x,y,z] of wheelPositions){const w=new THREE.Mesh(wheelGeo,rubber);w.rotation.z=Math.PI/2;w.position.set(x,y,z);g.add(w);const r=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.44,10),rim);r.rotation.z=Math.PI/2;r.position.copy(w.position);g.add(r)}
    for(const z of [-.92,.92]){addBox(g,new THREE.BoxGeometry(.35,.35,.12),lamp,3.43,1.7,z,1,1,1);addBox(g,new THREE.BoxGeometry(.3,.3,.12),tail,-3.43,1.55,z,1,1,1)}
@@ -154,7 +160,7 @@ export default function ProceduralCity({onBack,timeOfDay=12}){
  const setView=mode=>{const a=api.current;if(!a)return;setCameraMode(mode);if(mode==='street'){a.camera.position.set(0,3.8,105);a.controls.target.set(0,3.5,-90);a.controls.minDistance=1.5;a.controls.maxDistance=280;a.controls.maxPolarAngle=Math.PI*.46}else{a.camera.position.set(330,270,390);a.controls.target.set(0,22,0);a.controls.minDistance=35;a.controls.maxDistance=1900;a.controls.maxPolarAngle=Math.PI*.49}a.controls.update()};
  return <div className="procedural-city" ref={host}>
   <div className="city-scene-hud"><div><b>CHENNAI · 3D CITY EXPERIENCE</b><small>DETAILED FACADES · ROADS · VEHICLES · ANIMATED BAY</small></div><button onClick={onBack}>← BACK TO WORLD</button></div>
-  <div className="city-camera-controls"><button className={cameraMode==='orbit'?'active':''} onClick={()=>setView('orbit')}>ORBIT VIEW</button><button className={cameraMode==='street'?'active':''} onClick={()=>setView('street')}>STREET VIEW</button><span>DRAG TO LOOK · SCROLL TO ZOOM</span></div>
+  <div className="city-camera-controls"><button className={cameraMode==='orbit'?'active':''} onClick={()=>setView('orbit')}>ORBIT VIEW</button><button className={cameraMode==='street'?'active':''} onClick={()=>setView('street')}>LOW-ALTITUDE 3D</button><span>DRAG TO LOOK · SCROLL TO ZOOM</span></div>
   <div className="city-scene-stats"><span>BUILDINGS <b>200 DETAILED</b></span><span>TREES <b>200+</b></span><span>TRAFFIC <b>42 VEHICLES</b></span><span>OCEAN <b>LIVE ANIMATION</b></span></div>
  </div>
 }
