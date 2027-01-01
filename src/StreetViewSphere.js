@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium';
 const STATIC='https://maps.googleapis.com/maps/api/streetview';
+const FALLBACK='https://upload.wikimedia.org/wikipedia/commons/e/e6/Chennai_Central_Station_panorama.jpg';
 const url=(key,lat,lng,heading,pitch)=>`${STATIC}?size=640x640&location=${lat},${lng}&fov=90&heading=${heading}&pitch=${pitch}&key=${key}`;
 function planePrimitive(viewer,image,position,heading,pitch,face){
  const hpr=new Cesium.HeadingPitchRoll(Cesium.Math.toRadians(heading),Cesium.Math.toRadians(pitch),0);
@@ -16,7 +17,12 @@ function planePrimitive(viewer,image,position,heading,pitch,face){
  viewer.scene.primitives.add(primitive);return primitive;
 }
 export async function createStreetViewSphere(viewer,lat,lng,key){
- if(!key)return null;
+ if(!key){
+  const position=Cesium.Cartesian3.fromDegrees(lng,lat,2.5);
+  const faces=[['front',0,0],['right',90,0],['back',180,0],['left',270,0],['top',0,90],['bottom',0,-90]];
+  const primitives=faces.map(([face,heading,pitch])=>planePrimitive(viewer,FALLBACK,position,heading,pitch,face));
+  return {primitives,position,fallback:true};
+ }
  try{
   const metadata=await fetch(`${STATIC}/metadata?location=${lat},${lng}&key=${key}`).then(r=>r.json());
   if(metadata.status!=='OK')return null;

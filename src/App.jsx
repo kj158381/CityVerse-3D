@@ -52,7 +52,7 @@ function addClouds(viewer,weather){
    const altitude=1500+(i%5)*260;
    collection.add({
     position:Cesium.Cartesian3.fromDegrees(lon,lat,altitude),
-    scale:new Cesium.Cartesian2(38+(i%4)*8,15+(i%3)*5),
+    scale:new Cesium.Cartesian2(12+(i%4)*2,8+(i%3)*1.5),
     maximumSize:new Cesium.Cartesian3(25+(i%3)*5,12,10),
     slice:.35+(i%4)*.08,
     brightness:w.cloudBrightness,
@@ -104,7 +104,7 @@ function addCoverage(viewer,roads,key){
  });
  return {provider,proxies};
 }
-async function spawnTraffic(viewer,roads,samples){
+function spawnTraffic(viewer,roads,samples){
  const entities=[];
  const cache=new Map();
  const current=Cesium.JulianDate.now();
@@ -115,8 +115,8 @@ async function spawnTraffic(viewer,roads,samples){
    if(!original||original.length<2)continue;
    const valid=original.every(p=>Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1])));
    if(!valid)continue;
-   if(!cache.has(original)){const clamped=[];for(const p of original){const c=Cesium.Cartesian3.fromDegrees(Number(p[0]),Number(p[1]),3);const h=await viewer.scene.clampToHeightMostDetailed(c);clamped.push(h||c);}cache.set(original,clamped);}
-   const clamped=cache.get(original);
+   if(!cache.has(original))cache.set(original,original.map(p=>Cesium.Cartesian3.fromDegrees(Number(p[0]),Number(p[1]),3)));
+   const raw=cache.get(original);
   const position=new Cesium.SampledPositionProperty();
   position.setInterpolationOptions({interpolationDegree:1,interpolationAlgorithm:Cesium.LinearApproximation});
   const phase=i*.071;
@@ -125,8 +125,8 @@ async function spawnTraffic(viewer,roads,samples){
    const a=original[segment],b=original[segment+1],lon=Number(a[0])+(Number(b[0])-Number(a[0]))*f,lat=Number(a[1])+(Number(b[1])-Number(a[1]))*f;
    const time=Cesium.JulianDate.addSeconds(start,t*span,new Cesium.JulianDate());
    const cartesian=Cesium.Cartesian3.fromDegrees(lon,lat,3);
-   const clampedIndex=Math.round(t*(clamped.length-1));
-   position.addSample(time,clamped[clampedIndex]||cartesian);
+   const rawIndex=Math.round(t*(raw.length-1));
+   position.addSample(time,raw[rawIndex]||cartesian);
   }
   const sample=samples[i%samples.length];
   const ratio=sample?.currentSpeed&&sample?.freeFlowSpeed?sample.currentSpeed/sample.freeFlowSpeed:1;
@@ -146,6 +146,20 @@ async function spawnTraffic(viewer,roads,samples){
    return [p,Cesium.Cartesian3.add(p,offset,new Cesium.Cartesian3())];
   },false),width:3,material:color.withAlpha(.55),clampToGround:false}});
   entities.push(trail);
+  (async()=>{
+   const clamped=[];
+   for(const p of original){
+    const c=Cesium.Cartesian3.fromDegrees(Number(p[0]),Number(p[1]),3);
+    try{
+     const h=await Promise.race([viewer.scene.clampToHeightMostDetailed(c),new Promise(resolve=>setTimeout(()=>resolve(undefined),120))]);
+     clamped.push(h||c);
+    }catch{clamped.push(c);}
+   }
+   for(let j=0;j<=original.length*12;j++){
+    const t=j/(original.length*12),time=Cesium.JulianDate.addSeconds(start,t*span,new Cesium.JulianDate()),index=Math.round(t*(clamped.length-1));
+    position.addSample(time,clamped[index]||Cesium.Cartesian3.fromDegrees(Number(original[0][0]),Number(original[0][1]),3));
+   }
+  })();
  }
  return entities;
 }
@@ -154,7 +168,7 @@ export default function App(){
  const viewerRef=useRef(null),googleRef=useRef(null),osmRef=useRef(null),oceanRef=useRef(null),cloudRef=useRef(null),rainRef=useRef(null),coverageRef=useRef(null),streetRef=useRef(null),trafficEntitiesRef=useRef([]);
  const [mode,setMode]=useState('google'),[streetMode,setStreetMode]=useState(false),[streetActive,setStreetActive]=useState(false),[time,setTime]=useState(12),[status,setStatus]=useState('Starting Chennai 3D digital twin…'),[trafficOn,setTrafficOn]=useState(true),[cloudOn,setCloudOn]=useState(true),[oceanOn,setOceanOn]=useState(true);
  const [viewerReady,setViewerReady]=useState(null);
- const {roads,trafficSamples,status:trafficStatus}=useChennaiTraffic(TOMTOM_KEY);
+ const {roads,trafficSamples,status:trafficStatus}=useChennaiTraffic(TOMTOM_KEY,import.meta.env.VITE_MAPPLS_WORLD_KEY);
  const weather=useChennaiWeather(OPENWEATHER_KEY);
  const getViewer=()=>{
   const ref=viewerRef.current;
@@ -174,6 +188,9 @@ export default function App(){
  useEffect(()=>{
   const v=viewerReady;if(!v)return;
   v.scene.globe.enableLighting=true;
+  v.scene.skyAtmosphere.show=true;
+  v.scene.skyBox.show=true;
+  v.scene.backgroundColor=Cesium.Color.fromCssColorString('#08182c');
   v.scene.shadowMap.enabled=true;
   v.scene.globe.shadows=Cesium.ShadowMode.ENABLED;
   v.scene.globe.terrainShadows=Cesium.ShadowMode.ENABLED;
@@ -208,7 +225,8 @@ export default function App(){
  useEffect(()=>{
   const v=getViewer();if(!v||!roads.length)return;
   trafficEntitiesRef.current.forEach(e=>v.entities.remove(e));
-  (async()=>{trafficEntitiesRef.current=await spawnTraffic(v,roads,trafficSamples);trafficEntitiesRef.current.forEach(e=>e.show=trafficOn);})();
+  trafficEntitiesRef.current=spawnTraffic(v,roads,trafficSamples);
+  trafficEntitiesRef.current.forEach(e=>e.show=trafficOn);
   return()=>trafficEntitiesRef.current.forEach(e=>v.entities.remove(e));
  },[roads,trafficSamples]);
  useEffect(()=>{const v=getViewer();if(!v)return;trafficEntitiesRef.current.forEach(e=>e.show=trafficOn);if(cloudRef.current)cloudRef.current.collection.show=cloudOn;if(rainRef.current)rainRef.current.show=cloudOn&&weather.rain>0;if(oceanRef.current)oceanRef.current.primitive.show=oceanOn;},[trafficOn,cloudOn,oceanOn,weather.rain]);
