@@ -25,7 +25,7 @@ function makeRainImage(){
 function addOcean(viewer){
  const rectangle=Cesium.Rectangle.fromDegrees(80.285,12.75,80.55,13.22);
  const material=Cesium.Material.fromType('Water',{
-  normalMap:'/Cesium/Assets/Textures/waterNormalsSmall.jpg',
+  normalMap:'/cesium/Assets/Textures/waterNormalsSmall.jpg',
   frequency:650,
   animationSpeed:.018,
   amplitude:8,
