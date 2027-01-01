@@ -105,7 +105,20 @@ function createCity(scene){
   g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});root.add(g);return g;
  }
  const kinds=['car','car','car','auto','bus','truck','van','car'];for(let i=0;i<42;i++){const kind=kinds[i%kinds.length],g=vehicle(kind,i);traffic.push({g,lane:i%13-6,offset:rand(i+99)*ROAD_SPAN,speed:7+rand(i+40)*12,axis:i%2,dir:i%3===0?-1:1,kind})}
- return {root,windows,buildingCount,trees:treeCount,waterGeo,waterBase,traffic,reflector};
+ const cloudMat=new THREE.MeshBasicMaterial({color:0xddeaf0,transparent:true,opacity:.18,depthWrite:false});
+ const clouds=[];
+ for(let i=0;i<14;i++){
+  const group=new THREE.Group(),parts=4+Math.floor(rand(i+907)*4);
+  for(let p=0;p<parts;p++){
+   const cloud=new THREE.Mesh(new THREE.SphereGeometry(18+rand(i*50+p+1100)*24,12,8),cloudMat);
+   cloud.position.set((p-(parts-1)/2)*22+rand(i*19+p)*7,rand(i*23+p)*8,(rand(i*29+p)-.5)*18);
+   cloud.scale.set(1.8,.55,.8);group.add(cloud);
+  }
+  group.position.set(-850+rand(i+1301)*1700,155+rand(i+1401)*95,-650+rand(i+1501)*900);
+  group.userData.speed=3+rand(i+1601)*5;group.userData.phase=rand(i+1701)*Math.PI*2;
+  root.add(group);clouds.push(group);
+ }
+ return {root,windows,buildingCount,trees:treeCount,waterGeo,waterBase,traffic,reflector,clouds};
 }
 export default function ProceduralCity({onBack,timeOfDay=12}){
  const host=useRef(null),api=useRef(null),[cameraMode,setCameraMode]=useState('orbit');
@@ -133,6 +146,7 @@ export default function ProceduralCity({onBack,timeOfDay=12}){
   let raf=0,last=0;const animate=now=>{raf=requestAnimationFrame(animate);const t=((timeOfDay%24)+24)%24,day=Math.max(0,Math.sin((t-6)/12*Math.PI));controls.update();sun.intensity=.12+day*3.1;hemi.intensity=.35+day*1.5;city.windows.material.emissiveIntensity=THREE.MathUtils.clamp((.55-day)*2.2,0,1.7);
    const pos=city.waterGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=city.waterBase[i*3],y=city.waterBase[i*3+1];pos.setZ(i,city.waterBase[i*3+2]+Math.sin(x*.018+now*.0008)*1.1+Math.cos(y*.035+now*.0011)*.55)}pos.needsUpdate=true;city.waterGeo.computeVertexNormals();
    city.traffic.forEach(v=>{const d=(v.offset+now*.001*v.speed*60)%ROAD_SPAN,along=v.dir>0?d:ROAD_SPAN-d;if(v.axis===0){v.g.position.set(-ROAD_SPAN/2+along,0,v.lane*GRID+(v.dir>0?3.3:-3.3));v.g.rotation.y=v.dir>0?0:Math.PI}else{v.g.position.set(v.lane*GRID+(v.dir>0?3.3:-3.3),0,-ROAD_SPAN/2+along);v.g.rotation.y=v.dir>0?Math.PI/2:-Math.PI/2}});
+   city.clouds.forEach((cloud,index)=>{cloud.position.x=((cloud.position.x+cloud.userData.speed*.016+1050)%2100)-1050;cloud.position.y+=Math.sin(now*.00013+cloud.userData.phase)*.006;cloud.position.z+=Math.cos(now*.00009+cloud.userData.phase)*.004;cloud.scale.setScalar(.82+Math.sin(now*.00018+index)*.08)});
    composer.render()};animate(0);
   return()=>{cancelAnimationFrame(raf);observer.disconnect();controls.dispose();city.reflector.getRenderTarget().dispose();composer.dispose();city.root.traverse(o=>{o.geometry?.dispose?.();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});renderer.dispose();renderer.domElement.remove();api.current=null};
  },[]);

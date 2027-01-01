@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as Cesium from 'cesium';
 import StageOnePanel from './StageOnePanel';
+import ProceduralCity from './ProceduralCity';
 import {attachCmaBuildingTiles} from './cma/CmaBuildingTiles';
 
 const CHENNAI={lon:80.2707,lat:13.0827};
@@ -126,11 +127,12 @@ export default function App(){
  const [layers,setLayers]=useState({oceans:true,buildings:true,planes:true,ships:true,ground:true,traffic:true,roads:true});
  const [liveClock,setLiveClock]=useState(true),[timeValue,setTimeValue]=useState(12),[night,setNight]=useState(false),[height,setHeight]=useState(0),[counts,setCounts]=useState({planes:0,ships:0,ground:0}),[worldReady,setWorldReady]=useState(false);
  const [clockLabel,setClockLabel]=useState('--:--:--'),[utcLabel,setUtcLabel]=useState('--:--:--'),[cameraName,setCameraName]=useState('CHENNAI OVERVIEW'),[clockSpeed,setClockSpeed]=useState(1),[lightingPreset,setLightingPreset]=useState('LIVE REAL-TIME');
+ const [detailView,setDetailView]=useState(false);
  const token=import.meta.env.VITE_CESIUM_ION_TOKEN;
  const mapplsKey=import.meta.env.VITE_MAPPLS_WORLD_KEY;
  const visibleEntities=useMemo(()=>entitiesRef.current,[]);
  useEffect(()=>{
-  if(!mapRef.current)return;
+  if(!mapRef.current||detailView)return;
   let disposed=false,raf=0,clockTimer=0,liveTimer=0,trafficTimer=0,googleTileset=null,detachCmaBuildings=()=>{};
   const viewer=new Cesium.Viewer(mapRef.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shouldAnimate:true,requestRenderMode:false,maximumRenderTimeChange:Infinity,terrainProvider:undefined,baseLayer:false});
   viewerRef.current=viewer;
@@ -334,7 +336,7 @@ export default function App(){
   liveTimer=window.setInterval(()=>{if(disposed)return;const cameraPosition=viewer.camera.positionWC;const cameraCartographic=cameraPosition?Cesium.Cartographic.fromCartesian(cameraPosition):undefined;const altitude=cameraCartographic?.height??22000;entitiesRef.current.forEach(e=>{const kind=e.properties?.kind?.getValue(viewer.clock.currentTime);if(kind==='vehicle'||kind==='bus'||kind==='train'||kind==='pedestrian')e.show=layersRef.current.ground&&altitude<35000;});},1500);
   clockTimer=window.setInterval(()=>{if(disposed)return;viewer.clock.shouldAnimate=clockRef.current;},500);
   return()=>{disposed=true;cancelAnimationFrame(raf);clearInterval(liveTimer);clearInterval(clockTimer);clearInterval(trafficTimer);detachCmaBuildings();handler.destroy();if(!viewer.isDestroyed())viewer.destroy();viewerRef.current=null;entitiesRef.current=[];roadsRef.current=[];visualPartsRef.current=[];trafficEntitiesRef.current=[];};
- },[token,mapplsKey]);
+ },[token,mapplsKey,detailView]);
  const layersRef=useRef(layers),clockRef=useRef(liveClock),buildingsRef=useRef(null);
  useEffect(()=>{layersRef.current=layers;const v=viewerRef.current;if(!v)return;const altitude=Cesium.Cartographic.fromCartesian(v.camera.positionWC).height;entitiesRef.current.forEach(e=>{const k=e.properties?.kind?.getValue(v.clock.currentTime);if(k==='plane')e.show=layers.planes;else if(k==='ship')e.show=layers.ships;else if(k==='train'||k==='bus'||k==='vehicle'||k==='pedestrian')e.show=layers.ground&&altitude<35000;});roadsRef.current.forEach(e=>e.show=layers.roads);trafficEntitiesRef.current.forEach(e=>e.show=layers.traffic);if(buildingsRef.current)buildingsRef.current.show=layers.buildings;visualPartsRef.current.forEach(part=>{part.show=layers.ground&&altitude<35000;});v.scene.globe.showWaterEffect=layers.oceans;},[layers]);
  useEffect(()=>{clockRef.current=liveClock;const v=viewerRef.current;if(v)v.clock.shouldAnimate=liveClock;},[liveClock]);
@@ -349,8 +351,9 @@ export default function App(){
  const zoomOut=()=>{const v=viewerRef.current;if(!v)return;v.camera.zoomOut(Math.max(100,Math.min(12000000,Cesium.Cartographic.fromCartesian(v.camera.positionWC).height*.45)));};
  const resetZoom=()=>{const v=viewerRef.current;if(!v)return;const p=PRESETS.find(x=>x.label.toUpperCase()===cameraName)||PRESETS[1];v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(p.lon,p.lat,p.height),duration:1.1});};
  const layerRows=[['oceans','Oceans','Globe water mask and terrain effect'],['buildings','3D buildings','Global mapped building tiles + local OSM footprints'],['planes','Aircraft','Aircraft layer'],['ships','Ships','Shipping layer'],['ground','Ground + pedestrians','Simulated cars, buses, autos and people'],['traffic','Road traffic samples','Mappls measured / estimated road-speed feed'],['roads','Road geometry','OpenStreetMap road alignments']];
+ if(detailView)return <ProceduralCity onBack={()=>setDetailView(false)} timeOfDay={timeValue}/>;
  return <main className="world-app">
-  <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
+  <header className="world-header"><div className="world-brand"><div className="world-logo"><Icon name="globe"/></div><div><b>WORLD<span>LIVE</span></b><small>CESIUM 3D · GLOBAL MOBILITY INTELLIGENCE</small></div></div><div className="world-status"><i/> {status}</div><div className="world-time"><Icon name="clock"/> {clockLabel} IST <button onClick={()=>setDetailView(true)}>CHENNAI DETAIL 3D</button><button onClick={()=>setLiveClock(x=>!x)}>{liveClock?'LIVE CLOCK ON':'CLOCK PAUSED'}</button></div></header>
   <section className="world-map"><div ref={mapRef} className="world-canvas"/>
    <StageOnePanel/>
    <div className="world-presets"><div className="hud-label">CAMERA DESTINATIONS</div><div className="preset-scroll">{PRESETS.map(p=><button key={p.id} onClick={()=>flyTo(p)} className={cameraName===p.label.toUpperCase()?'active':''}><Icon name={p.id==='global'?'globe':'pin'}/>{p.label}</button>)}<button onClick={enterOrbitView}>3D ORBIT</button><button onClick={enterStreetView}>STREET VIEW</button></div></div>

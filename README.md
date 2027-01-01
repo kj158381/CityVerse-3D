@@ -10,9 +10,10 @@ Interactive 3D city exploration prototype built with React, CesiumJS and Three.j
 - Cesium globe lighting follows the current clock.
 - Clearly labelled illustrative building massing and simulated moving traffic.
 - Optional Google Photorealistic 3D Tiles integration via a restricted build-time API key.
+- A wired Chennai detail scene with animated Bay of Bengal water, moving road traffic, detailed façades and animated cloud passes.
 
 ## Data integrity
-Traffic routes and moving vehicle markers are visual simulations, not live traffic measurements. Building blocks are illustrative context, not surveyed building footprints. Weather values come from Open-Meteo and may be delayed. Google photorealistic coverage requires a valid restricted API key and varies by location.
+Traffic routes and moving vehicle markers are visual simulations, not live traffic measurements. Building blocks are illustrative context, not surveyed building footprints. Weather values come from Open-Meteo and may be delayed. Google photorealistic coverage requires a valid restricted API key and varies by location. The Chennai detail scene is a 1.9 km procedural showcase, not surveyed whole-city geometry. Full expanded CMA 3D coverage is not complete until the official boundary and generated tiled dataset are supplied.
 
 ## Development
 `npm install`
