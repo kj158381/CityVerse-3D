@@ -158,6 +158,22 @@ html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
 .world-time{display:flex;align-items:center;gap:9px;color:#b4c8d2;font:10px ui-monospace,monospace;white-space:nowrap}
 .world-time button{border:1px solid #28685f;background:#0b2a2b;color:#6fe5c8;border-radius:20px;padding:7px 10px;font:700 8px ui-monospace,monospace;cursor:pointer}
 .world-time button.detail-enter{border-color:#72ead5;background:#0d504c;color:#f2fffd;padding:9px 13px;font-size:9px;font-weight:900;letter-spacing:.8px;box-shadow:0 0 20px #48dbc633}
+.app{position:fixed;inset:0;overflow:hidden;background:#07111c;color:#eef7fa;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+.app .cesium-viewer,.app .cesium-viewer-cesiumWidgetContainer,.app .cesium-widget,.app .cesium-widget canvas{width:100%!important;height:100%!important}
+.hud-top,.hud-left,.hud-right,.time-hud,.exit-street,.street-help,.credit{position:absolute;z-index:10;background:rgba(5,15,26,.88);border:1px solid rgba(103,220,207,.34);box-shadow:0 14px 38px #0008;backdrop-filter:blur(18px);border-radius:13px}
+.hud-top{top:14px;left:14px;right:14px;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+.hud-top>div{display:flex;flex-direction:column;gap:3px}.hud-top b{font-size:15px;letter-spacing:2px}.hud-top small{font:8px ui-monospace,monospace;color:#78b7bd;letter-spacing:1.2px}.hud-top span{font:9px ui-monospace,monospace;color:#79e3d3}
+.hud-left{top:84px;left:14px;width:210px;padding:14px}.hud-right{top:84px;right:14px;width:205px;padding:14px}
+.hud-left h3,.hud-right h3{margin:0 0 9px;color:#72decf;font:800 9px ui-monospace,monospace;letter-spacing:1.4px}
+.hud-left button{width:100%;margin:4px 0;padding:9px 10px;border:1px solid #294d58;border-radius:8px;background:#102735;color:#dcecef;font:700 9px ui-monospace,monospace;text-align:left;cursor:pointer}
+.hud-left button:hover,.hud-left button.on{background:#14534f;border-color:#57d4c3;color:#a8fff1}
+.hud-left button i{float:right;width:8px;height:8px;border-radius:50%;background:#526a72}.hud-left button.on i{background:#63efd7;box-shadow:0 0 10px #63efd7}
+.hud-right div{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #24404a}.hud-right div span{font:8px ui-monospace,monospace;color:#86a9b3}.hud-right div b{font-size:15px;color:#effafa}.hud-right small{display:block;margin-top:10px;font:8px/1.5 ui-monospace,monospace;color:#86a9b3}
+.time-hud{left:50%;bottom:16px;transform:translateX(-50%);width:min(520px,calc(100% - 28px));display:flex;align-items:center;gap:12px;padding:12px 14px}.time-hud span{font:800 8px ui-monospace,monospace;color:#72decf;letter-spacing:1px}.time-hud input{flex:1;accent-color:#62dec9}.time-hud b{font:700 12px ui-monospace,monospace;color:#f1fafa}
+.exit-street{right:14px;bottom:14px;padding:12px 16px;border:1px solid #61dccb;border-radius:9px;background:#0d504c;color:#effffa;font:900 9px ui-monospace,monospace;cursor:pointer}
+.street-help{left:50%;top:88px;transform:translateX(-50%);padding:10px 14px;color:#a7fff2;font:900 9px ui-monospace,monospace;letter-spacing:.8px}
+.credit{right:14px;bottom:14px;padding:7px 9px;color:#9fb6bd;font:7px ui-monospace,monospace;letter-spacing:.4px}
+@media(max-width:760px){.hud-top{height:52px;padding:0 12px}.hud-top span{display:none}.hud-left{top:68px;left:8px;width:170px;padding:10px}.hud-right{top:68px;right:8px;width:150px;padding:10px}.hud-left button{padding:7px;font-size:8px}.hud-right div b{font-size:12px}.time-hud{bottom:8px;width:calc(100% - 16px)}.credit{display:none}}
 .world-map{position:relative;flex:1;min-height:0;overflow:hidden;background:#081a29}
 .world-canvas{position:absolute;inset:0}.cesium-viewer,.cesium-viewer-cesiumWidgetContainer,.cesium-widget,.cesium-widget canvas{width:100%;height:100%}.cesium-viewer-bottom{display:none}
 .world-presets,.world-layers,.world-telemetry,.world-clock-slider,.entity-card{position:absolute;z-index:4;background:rgba(5,17,29,.88);border:1px solid rgba(105,163,177,.32);box-shadow:0 14px 38px #0005;backdrop-filter:blur(16px);border-radius:13px}

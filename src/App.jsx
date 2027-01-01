@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import * as Cesium from 'cesium';
 import {Viewer} from 'resium';
 import useChennaiTraffic from './useChennaiTraffic';
@@ -110,18 +110,22 @@ async function spawnTraffic(viewer,roads,samples){
  const start=Cesium.JulianDate.addSeconds(current,-1800,new Cesium.JulianDate());
  const span=3600;
  for(let i=0;i<60;i++){
-  let route=roads[i%roads.length];
-   if(!route||route.length<2)continue;
-  if(!cache.has(route)){const clamped=[];for(const p of route){const c=Cesium.Cartesian3.fromDegrees(p[0],p[1],3);const h=await viewer.scene.clampToHeightMostDetailed(c);clamped.push(h||c);}cache.set(route,clamped);}
-  route=cache.get(route);
+   const original=roads[i%roads.length];
+   if(!original||original.length<2)continue;
+   const valid=original.every(p=>Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1])));
+   if(!valid)continue;
+   if(!cache.has(original)){const clamped=[];for(const p of original){const c=Cesium.Cartesian3.fromDegrees(Number(p[0]),Number(p[1]),3);const h=await viewer.scene.clampToHeightMostDetailed(c);clamped.push(h||c);}cache.set(original,clamped);}
+   const clamped=cache.get(original);
   const position=new Cesium.SampledPositionProperty();
   position.setInterpolationOptions({interpolationDegree:1,interpolationAlgorithm:Cesium.LinearApproximation});
   const phase=i*.071;
-  for(let j=0;j<=route.length*12;j++){
-   const t=j/(route.length*12),segment=Math.min(route.length-2,Math.floor(t*(route.length-1))),f=t*(route.length-1)-segment;
-   const a=route[segment],b=route[segment+1],lon=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f;
+  for(let j=0;j<=original.length*12;j++){
+   const t=j/(original.length*12),segment=Math.min(original.length-2,Math.floor(t*(original.length-1))),f=t*(original.length-1)-segment;
+   const a=original[segment],b=original[segment+1],lon=Number(a[0])+(Number(b[0])-Number(a[0]))*f,lat=Number(a[1])+(Number(b[1])-Number(a[1]))*f;
    const time=Cesium.JulianDate.addSeconds(start,t*span,new Cesium.JulianDate());
-   position.addSample(time,Cesium.Cartesian3.fromDegrees(lon,lat,3));
+   const cartesian=Cesium.Cartesian3.fromDegrees(lon,lat,3);
+   const clampedIndex=Math.round(t*(clamped.length-1));
+   position.addSample(time,clamped[clampedIndex]||cartesian);
   }
   const sample=samples[i%samples.length];
   const ratio=sample?.currentSpeed&&sample?.freeFlowSpeed?sample.currentSpeed/sample.freeFlowSpeed:1;
@@ -148,13 +152,26 @@ async function spawnTraffic(viewer,roads,samples){
 export default function App(){
  const viewerRef=useRef(null),googleRef=useRef(null),osmRef=useRef(null),oceanRef=useRef(null),cloudRef=useRef(null),rainRef=useRef(null),coverageRef=useRef(null),streetRef=useRef(null),trafficEntitiesRef=useRef([]);
  const [mode,setMode]=useState('google'),[streetMode,setStreetMode]=useState(false),[streetActive,setStreetActive]=useState(false),[time,setTime]=useState(12),[status,setStatus]=useState('Starting Chennai 3D digital twin…'),[trafficOn,setTrafficOn]=useState(true),[cloudOn,setCloudOn]=useState(true),[oceanOn,setOceanOn]=useState(true);
+ const [viewerReady,setViewerReady]=useState(null);
  const {roads,trafficSamples,status:trafficStatus}=useChennaiTraffic(TOMTOM_KEY);
  const weather=useChennaiWeather(OPENWEATHER_KEY);
- const viewer=useMemo(()=>viewerRef.current?.cesiumElement||viewerRef.current?.viewer||viewerRef.current,null);
- const getViewer=()=>viewerRef.current?.cesiumElement||viewerRef.current?.viewer||viewerRef.current;
+ const getViewer=()=>{
+  const ref=viewerRef.current;
+  if(ref?.cesiumElement?.scene)return ref.cesiumElement;
+  if(ref?.viewer?.scene)return ref.viewer;
+  if(ref?.scene)return ref;
+  return null;
+ };
+ const handleViewerUpdate=()=>{const v=getViewer();if(v)setViewerReady(v)};
+ useEffect(()=>{
+  const timer=window.setInterval(()=>{
+   const v=getViewer();if(v){setViewerReady(v);window.clearInterval(timer);}
+  },50);
+  return()=>window.clearInterval(timer);
+ },[]);
 
  useEffect(()=>{
-  const v=getViewer();if(!v)return;
+  const v=viewerReady;if(!v)return;
   v.scene.globe.enableLighting=true;
   v.scene.shadowMap.enabled=true;
   v.scene.globe.shadows=Cesium.ShadowMode.ENABLED;
@@ -180,7 +197,7 @@ export default function App(){
    }
   })();
   return()=>{if(cloudRef.current)cloudRef.current.collection.removeAll();if(rainRef.current)v.scene.primitives.remove(rainRef.current);if(oceanRef.current)v.scene.primitives.remove(oceanRef.current.primitive);};
- },[]);
+ },[viewerReady]);
 
  useEffect(()=>{if(cloudRef.current)cloudRef.current.update(weather);if(rainRef.current)rainRef.current.emissionRate=weather.rain>0?weather.rain*30:0;if(oceanRef.current)oceanRef.current.material.uniforms.animationSpeed=(weather.windSpeed/100)*(weather.windHeading>90&&weather.windHeading<270?-1:1);},[weather]);
  useEffect(()=>{
@@ -235,7 +252,7 @@ export default function App(){
  ];
  const toggleLayer=k=>{if(k==='google')setMode(x=>x==='google'?'osm':'google');if(k==='street')setStreetMode(x=>!x);if(k==='traffic')setTrafficOn(x=>!x);if(k==='clouds')setCloudOn(x=>!x);if(k==='ocean')setOceanOn(x=>!x);};
  return <main className="app">
-  <Viewer ref={viewerRef} full terrainProvider={undefined} baseLayer={false} animation={false} timeline={false} geocoder={false} homeButton={false} sceneModePicker={false} baseLayerPicker={false} navigationHelpButton={false} fullscreenButton={false} infoBox={false} selectionIndicator={false} shouldAnimate={true} requestRenderMode={false}/>
+  <Viewer ref={viewerRef} onUpdate={handleViewerUpdate} full terrainProvider={undefined} baseLayer={false} animation={false} timeline={false} geocoder={false} homeButton={false} sceneModePicker={false} baseLayerPicker={false} navigationHelpButton={false} fullscreenButton={false} infoBox={false} selectionIndicator={false} shouldAnimate={true} requestRenderMode={false}/>
   <header className="hud-top"><div><b>CITYVERSE CHENNAI</b><small>LIVE 3D DIGITAL TWIN</small></div><span>{status}</span></header>
   <aside className="hud-left">
    <h3>CAMERA</h3>{PRESETS.map(p=><button key={p.name} onClick={()=>flyPreset(p)}>{p.name}</button>)}
