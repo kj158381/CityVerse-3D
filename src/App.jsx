@@ -52,7 +52,7 @@ function addClouds(viewer,weather){
    const altitude=1500+(i%5)*260;
    collection.add({
     position:Cesium.Cartesian3.fromDegrees(lon,lat,altitude),
-    scale:new Cesium.Cartesian2(12+(i%4)*2,8+(i%3)*1.5),
+    scale:new Cesium.Cartesian2(2+(i%4)*.5,1.5+(i%3)*.35),
     maximumSize:new Cesium.Cartesian3(25+(i%3)*5,12,10),
     slice:.35+(i%4)*.08,
     brightness:w.cloudBrightness,
@@ -136,6 +136,7 @@ function spawnTraffic(viewer,roads,samples){
   const entity=viewer.entities.add({
    position,
    orientation:new Cesium.VelocityOrientationProperty(position),
+   point:{pixelSize:kind==='bus'?12:8,color,outlineColor:Cesium.Color.fromCssColorString('#071522'),outlineWidth:2,disableDepthTestDistance:5000},
    box:{dimensions,material:kind==='bus'?Cesium.Color.fromCssColorString('#f28b42'):kind==='auto'?Cesium.Color.fromCssColorString('#f4cc45'):color,outline:true,outlineColor:Cesium.Color.fromCssColorString('#12202b'),shadows:Cesium.ShadowMode.ENABLED}
   });
   entities.push(entity);
@@ -168,7 +169,7 @@ export default function App(){
  const viewerRef=useRef(null),googleRef=useRef(null),osmRef=useRef(null),oceanRef=useRef(null),cloudRef=useRef(null),rainRef=useRef(null),coverageRef=useRef(null),streetRef=useRef(null),trafficEntitiesRef=useRef([]);
  const [mode,setMode]=useState('google'),[streetMode,setStreetMode]=useState(false),[streetActive,setStreetActive]=useState(false),[time,setTime]=useState(12),[status,setStatus]=useState('Starting Chennai 3D digital twin…'),[trafficOn,setTrafficOn]=useState(true),[cloudOn,setCloudOn]=useState(true),[oceanOn,setOceanOn]=useState(true);
  const [viewerReady,setViewerReady]=useState(null);
- const {roads,trafficSamples,status:trafficStatus}=useChennaiTraffic(TOMTOM_KEY,import.meta.env.VITE_MAPPLS_WORLD_KEY);
+ const {roads,trafficSamples,trafficStatus}=useChennaiTraffic(TOMTOM_KEY,import.meta.env.VITE_MAPPLS_WORLD_KEY);
  const weather=useChennaiWeather(OPENWEATHER_KEY);
  const getViewer=()=>{
   const ref=viewerRef.current;

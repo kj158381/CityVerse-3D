@@ -14,7 +14,7 @@ const FALLBACK_ROUTES=[
  [[80.1693,12.9941],[80.2005,13.0102],[80.2337,13.0418],[80.2707,13.0827]]
 ];
 export default function useChennaiTraffic(tomtomKey,mapplsKey){
- const [roads,setRoads]=useState([]),[trafficSamples,setTrafficSamples]=useState(MOCK),[status,setStatus]=useState('Loading Chennai roads…');
+ const [roads,setRoads]=useState([]),[trafficSamples,setTrafficSamples]=useState(MOCK),[roadStatus,setRoadStatus]=useState('Loading Chennai roads…'),[trafficStatus,setTrafficStatus]=useState('Loading live traffic…');
  useEffect(()=>{
   let cancelled=false;
   const load=async()=>{
@@ -24,15 +24,15 @@ export default function useChennaiTraffic(tomtomKey,mapplsKey){
     if(!response.ok)throw new Error('Overpass HTTP '+response.status);
     const data=await response.json();
     const parsed=(data.elements||[]).map(e=>e.geometry?.map(p=>[p.lon,p.lat])).filter(r=>r?.length>=2);
-    if(!cancelled){setRoads(parsed.length?parsed:FALLBACK_ROUTES);setStatus(parsed.length?'OpenStreetMap roads loaded':'No roads returned · fallback routes');}
-   }catch(error){if(!cancelled){setRoads(FALLBACK_ROUTES);setStatus('Road loading failed · fallback routes');}}
+    if(!cancelled){setRoads(parsed.length?parsed:FALLBACK_ROUTES);setRoadStatus(parsed.length?'OpenStreetMap roads loaded':'No roads returned · fallback routes');}
+   }catch(error){if(!cancelled){setRoads(FALLBACK_ROUTES);setRoadStatus('Road loading failed · fallback routes');}}
   };
   load();return()=>{cancelled=true};
  },[]);
  useEffect(()=>{
   let cancelled=false,timer;
   const load=async()=>{
-   if(!tomtomKey&&!mapplsKey){setTrafficSamples(MOCK.map((s,i)=>({...s,currentSpeed:Math.max(8,s.currentSpeed+Math.round(Math.sin(Date.now()/90000+i)*7))})));setStatus('Mock real-time congestion active');return;}
+   if(!tomtomKey&&!mapplsKey){setTrafficSamples(MOCK.map((s,i)=>({...s,currentSpeed:Math.max(8,s.currentSpeed+Math.round(Math.sin(Date.now()/90000+i)*7))})));setTrafficStatus('Live simulated congestion · no traffic API key');return;}
    if(mapplsKey&&!tomtomKey){
     try{
      const response=await fetch('https://api.mappls.world/v1/live/traffic/flow?bbox=80.10,12.75,80.42,13.22&limit=500',{headers:{'X-Mappls-Key':mapplsKey},mode:'cors'});
@@ -40,20 +40,20 @@ export default function useChennaiTraffic(tomtomKey,mapplsKey){
      const data=await response.json();
      const items=Array.isArray(data.items)?data.items:[];
      const parsed=items.map(item=>({currentSpeed:Number(item.speedKmh)||0,freeFlowSpeed:Math.max(45,Number(item.speedKmh)||45)})).filter(s=>s.currentSpeed>0);
-     if(!cancelled&&parsed.length){setTrafficSamples(parsed);setStatus('Live Mappls traffic samples');}
-     else if(!cancelled){setTrafficSamples(MOCK);setStatus('Mappls returned no samples · mock fallback');}
+     if(!cancelled&&parsed.length){setTrafficSamples(parsed);setTrafficStatus('Live Mappls traffic samples');}
+     else if(!cancelled){setTrafficSamples(MOCK);setTrafficStatus('Mappls returned no samples · simulated fallback');}
      return;
-    }catch(error){if(!cancelled){setTrafficSamples(MOCK);setStatus('Mappls unavailable · mock fallback');}return;}
+    }catch(error){if(!cancelled){setTrafficSamples(MOCK);setTrafficStatus('Mappls unavailable · simulated fallback');}return;}
    }
    try{
     const results=await Promise.all(POINTS.map(async([lat,lng])=>{
      const response=await fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/relative0/10/json?point=${lat},${lng}&unit=KMPH&key=${tomtomKey}`);
      if(!response.ok)throw new Error('TomTom HTTP '+response.status);const data=await response.json();return {currentSpeed:data.flowSegmentData?.currentSpeed,freeFlowSpeed:data.flowSegmentData?.freeFlowSpeed};
     }));
-    if(!cancelled){setTrafficSamples(results);setStatus('Live TomTom traffic samples');}
-   }catch(error){if(!cancelled){setTrafficSamples(MOCK);setStatus('TomTom unavailable · mock congestion fallback');}}
+    if(!cancelled){setTrafficSamples(results);setTrafficStatus('Live TomTom traffic samples');}
+   }catch(error){if(!cancelled){setTrafficSamples(MOCK);setTrafficStatus('TomTom unavailable · simulated fallback');}}
   };
   load();timer=setInterval(load,60000);return()=>{cancelled=true;clearInterval(timer)};
  },[tomtomKey,mapplsKey]);
- return {roads,trafficSamples,status};
+ return {roads,trafficSamples,roadStatus,trafficStatus};
 }
